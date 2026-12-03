@@ -7,7 +7,6 @@ import './BudgetCard.css';
 // real para ella. `saldo`: lo que te queda de eso (asignado - gastado).
 export function BudgetCard({
   category,
-  asignado,
   saldo,
   semana,
   onOpenDetail,
@@ -19,11 +18,10 @@ export function BudgetCard({
   const semanaNegativa = conPlan && semana.disponible < 0;
   const semanaBaja = conPlan && !semanaNegativa && semana.disponible <= semana.monto * 0.2;
   const saldoNegativo = saldo < 0;
-  const saldoBajo = !saldoNegativo && asignado > 0 && saldo <= asignado * 0.2;
   const estado =
     saldoNegativo || semanaNegativa
       ? 'budget-card--negativo'
-      : saldoBajo || semanaBaja
+      : semanaBaja
         ? 'budget-card--bajo'
         : '';
 
@@ -47,7 +45,7 @@ export function BudgetCard({
           <CategoryIcon name={category.icono} size={16} />
         </span>
         <span className="budget-card__nombre">{category.nombre}</span>
-        {(saldoBajo || saldoNegativo || semanaBaja || semanaNegativa) && <span className="budget-card__aviso">⚠</span>}
+        {(saldoNegativo || semanaBaja || semanaNegativa) && <span className="budget-card__aviso">⚠</span>}
       </div>
 
       <div className="budget-card__summary">

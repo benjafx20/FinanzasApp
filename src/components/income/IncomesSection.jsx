@@ -1,18 +1,26 @@
 import { useMemo, useState } from 'react';
+import { useOrdenGuardado } from '../../hooks/useOrdenGuardado';
 import { IncomeCard } from './IncomeCard';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { OrdenSelect } from '../ui/OrdenSelect';
+import { ordenar } from '../../utils/ordenar';
 
 // Lista de ingresos con lo que falta repartir en categorías. La plata de un
 // ingreso solo cuenta en los saldos cuando se reparte.
 export function IncomesSection({ incomes, fundings, onEdit, onDelete, onDistribute }) {
   const [verTodos, setVerTodos] = useState(false);
+  const [orden, setOrden] = useOrdenGuardado('ingresos', 'fecha-desc');
 
   const { ordenados, restantes, totalSinRepartir } = useMemo(() => {
     const repartidoPorIngreso = {};
     for (const f of fundings) {
       if (f.income_id) repartidoPorIngreso[f.income_id] = (repartidoPorIngreso[f.income_id] || 0) + Number(f.monto);
     }
-    const ordenados = [...incomes].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const ordenados = ordenar(incomes, orden, {
+      fecha: (i) => i.fecha,
+      monto: (i) => Number(i.monto),
+      nombre: (i) => i.nota || '',
+    });
     const restantes = {};
     let total = 0;
     for (const i of ordenados) {
@@ -21,7 +29,7 @@ export function IncomesSection({ incomes, fundings, onEdit, onDelete, onDistribu
       total += r;
     }
     return { ordenados, restantes, totalSinRepartir: total };
-  }, [incomes, fundings]);
+  }, [incomes, fundings, orden]);
 
   if (incomes.length === 0) return <p className="dashboard__empty">Todavía no registras ingresos.</p>;
 
@@ -35,6 +43,7 @@ export function IncomesSection({ incomes, fundings, onEdit, onDelete, onDistribu
           que la repartas en categorías.
         </p>
       )}
+      <OrdenSelect value={orden} onChange={setOrden} />
       <div className="expense-list">
         {visibles.map((i) => (
           <div key={i.id}>

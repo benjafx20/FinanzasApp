@@ -39,3 +39,29 @@ export function equiposSinVender({ categoryId, expenses, fundings, hoy = hoyISO(
 export const pendientes = (equipos) => equipos.filter((e) => !e.estado);
 // Equipos que no se van a vender: solo repuestos o dados por pérdida.
 export const descartados = (equipos) => equipos.filter((e) => e.estado);
+
+// Numeros de una lista de equipos: solo cuenta los que esperan venta.
+export function resumenEquipos(equipos) {
+  const lista = pendientes(equipos);
+  return {
+    sinVender: lista.length,
+    platParada: lista.reduce((suma, e) => suma + e.costo, 0),
+    atrasados: lista.filter((e) => e.atrasado).length,
+  };
+}
+
+// Junta todas las categorias de inventario: un solo criterio para el aviso de arriba y el detalle.
+export function resumenInventario(categorias, equiposPorCategoria) {
+  const atrasados = [];
+  let sinVender = 0;
+  let platParada = 0;
+  for (const cat of categorias) {
+    if (!cat.es_inventario) continue;
+    const lista = equiposPorCategoria[cat.id] || [];
+    const r = resumenEquipos(lista);
+    sinVender += r.sinVender;
+    platParada += r.platParada;
+    for (const e of pendientes(lista)) if (e.atrasado) atrasados.push({ ...e, categoria: cat });
+  }
+  return { sinVender, platParada, atrasados };
+}

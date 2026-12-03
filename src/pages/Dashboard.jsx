@@ -1,12 +1,10 @@
-import { lazy, Suspense, useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useInventoryStatus } from '../hooks/useInventoryStatus';
+import { useTotalesYSaldos } from '../hooks/useTotalesYSaldos';
+import { useInventarioEquipos } from '../hooks/useInventarioEquipos';
 import { planearAjusteAhorro } from '../utils/goalAdjust';
 import { calcularFaltante, opcionesParaCubrir } from '../utils/shortfall';
 import { formatCurrency } from '../utils/formatCurrency';
-import { calcularSaldos } from '../utils/balances';
-import { InventoryAlert } from '../components/inventory/InventoryAlert';
-import { equiposSinVender, pendientes, descartados } from '../utils/inventory';
-import { SettingsModal } from '../components/settings/SettingsModal';
 import { useMerchantHabits } from '../hooks/useMerchantHabits';
 import { alertar, confirmar, cubrirFaltante, pedirTexto } from '../utils/dialogs';
 import { mostrarToast } from '../utils/toasts';
@@ -21,36 +19,10 @@ import { useIncomes } from '../hooks/useIncomes';
 import { useRecurringExpenses } from '../hooks/useRecurringExpenses';
 import { useDebts } from '../hooks/useDebts';
 import { Header } from '../components/layout/Header';
-import { BudgetCard } from '../components/budgets/BudgetCard';
-import { TransferForm } from '../components/budgets/TransferForm';
-import { TransferHistory } from '../components/budgets/TransferHistory';
-import { AddFundingForm } from '../components/budgets/AddFundingForm';
-import { CategoryDetailModal } from '../components/budgets/CategoryDetailModal';
-import { WeeklyPlanForm } from '../components/budgets/WeeklyPlanForm';
-import { EditFundingModal } from '../components/budgets/EditFundingModal';
-import { IncomeAdjustModal } from '../components/budgets/IncomeAdjustModal';
 import { useWeeklyBudgetView } from '../hooks/useWeeklyBudgetView';
 import { useIncomeAdjustment } from '../hooks/useIncomeAdjustment';
-import { etiquetasDe } from '../utils/etiquetas';
 import { limpiarBoletasHuerfanas } from '../utils/receiptCleanup';
-import { WeeklySummaryCard } from '../components/budgets/WeeklySummaryCard';
 import { useWeeklyPlans } from '../hooks/useWeeklyPlans';
-import { ExpenseForm } from '../components/expenses/ExpenseForm';
-import { ExpenseCalendar } from '../components/expenses/ExpenseCalendar';
-const MonthlyTrendChart = lazy(() =>
-  import('../components/expenses/MonthlyTrendChart').then((m) => ({ default: m.MonthlyTrendChart }))
-);
-const CategoryPieChart = lazy(() =>
-  import('../components/expenses/CategoryPieChart').then((m) => ({ default: m.CategoryPieChart }))
-);
-import { RecurringExpenseForm } from '../components/expenses/RecurringExpenseForm';
-import { RecurringExpenseRow } from '../components/expenses/RecurringExpenseRow';
-import { GoalCard } from '../components/goals/GoalCard';
-import { GoalForm } from '../components/goals/GoalForm';
-import { ContributionForm } from '../components/goals/ContributionForm';
-import { IncomeForm } from '../components/income/IncomeForm';
-import { CategoryForm } from '../components/categories/CategoryForm';
-import { ManageCategoriesModal } from '../components/categories/ManageCategoriesModal';
 import { OnboardingModal } from '../components/onboarding/OnboardingModal';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus';
@@ -58,29 +30,18 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePendingSync } from '../hooks/usePendingSync';
 import { PendingSyncBanner } from '../components/layout/PendingSyncBanner';
 import { OfflineBanner } from '../components/layout/OfflineBanner';
-import { Modal } from '../components/ui/Modal';
-import { SegmentedControl } from '../components/ui/SegmentedControl';
-import { MonthlySummaryModal } from '../components/summary/MonthlySummaryModal';
 import { getClosedMonths, resumenAutomaticoPendiente } from '../utils/monthlySummary';
-import { DebtsSection } from '../components/debts/DebtsSection';
-import { DebtForm } from '../components/debts/DebtForm';
-import { PayDebtForm } from '../components/debts/PayDebtForm';
-import { EditTransferForm } from '../components/budgets/EditTransferForm';
-import { GoalDetailModal } from '../components/goals/GoalDetailModal';
-import { CloseGoalForm } from '../components/goals/CloseGoalForm';
-import { IncomesSection } from '../components/income/IncomesSection';
-import { DistributeIncomeForm } from '../components/income/DistributeIncomeForm';
-import { movimientosDeDeudas } from '../utils/debtMovements';
 import { evaluarBorradoCategoria } from '../utils/categoryDeletion';
-import { GlobalSearchModal } from '../components/search/GlobalSearchModal';
-import { AssistantModal } from '../components/assistant/AssistantModal';
 import { buildFinancialContext } from '../utils/buildFinancialContext';
-import {
-  getCurrentMonthKey,
-  getWeekRange,
-  isInRange,
-  isInMonth,
-} from '../utils/dateHelpers';
+import { getCurrentMonthKey } from '../utils/dateHelpers';
+import { DashboardProvider } from './dashboard/DashboardContext';
+import { SeccionInicio } from './dashboard/SeccionInicio';
+import { SeccionAhorro } from './dashboard/SeccionAhorro';
+import { SeccionPrestamos } from './dashboard/SeccionPrestamos';
+import { SeccionCalendario } from './dashboard/SeccionCalendario';
+import { ModalesPrincipales } from './dashboard/ModalesPrincipales';
+import { ModalesDeMovimientos } from './dashboard/ModalesDeMovimientos';
+import { ModalesDeDetalle } from './dashboard/ModalesDeDetalle';
 import './Dashboard.css';
 
 export function Dashboard() {
@@ -235,56 +196,16 @@ export function Dashboard() {
     onSynced: () => Promise.all([refetchIncomes(), refetchFundings(), refetchGoals()]),
   });
 
-  // Gasto atribuido a cada categoría para MOSTRAR (semana/mes), siempre
-  // según `category_id` — es decir, "dónde se usó la plata", sin importar
-  // si se financió con el saldo de otra categoría.
-  const { totalMes, totalSemana, gastoSemanaPorCategoria, gastoMesPorCategoria } = useMemo(() => {
-    const { start, end } = getWeekRange();
-    let totalMes = 0;
-    let totalSemana = 0;
-    const gastoSemanaPorCategoria = {};
-    const gastoMesPorCategoria = {};
-
-    for (const exp of expenses) {
-      const cat = exp.category_id;
-      if (cat && isInMonth(exp.fecha, monthKey)) {
-        gastoMesPorCategoria[cat] = (gastoMesPorCategoria[cat] || 0) + Number(exp.monto);
-      }
-      if (cat && isInRange(exp.fecha, start, end)) {
-        gastoSemanaPorCategoria[cat] = (gastoSemanaPorCategoria[cat] || 0) + Number(exp.monto);
-      }
-      if (isInMonth(exp.fecha, monthKey)) totalMes += Number(exp.monto);
-      if (isInRange(exp.fecha, start, end)) totalSemana += Number(exp.monto);
-    }
-    return { totalMes, totalSemana, gastoSemanaPorCategoria, gastoMesPorCategoria };
-  }, [expenses, monthKey]);
-
-
-  // Plata que las deudas mueven de/hacia categorías (solo si se eligió categoría).
-  const movimientosDeuda = useMemo(() => movimientosDeDeudas(debts), [debts]);
-
-  // Saldo real de cada categoría (ver utils/balances.js).
-  const { asignadoPorCategoria, saldoPorCategoria } = useMemo(
-    () =>
-      calcularSaldos({
-        categories: allCategories,
-        expenses,
-        fundings,
-        transfers,
-        contributions: savingsContributions,
-        movimientosDeuda,
-      }),
-    [allCategories, expenses, fundings, transfers, savingsContributions, movimientosDeuda]
-  );
-
-  // Balance TOTAL (no del mes): cuánta plata deberías tener en total en
-  // este momento, sumando el saldo real de todas las categorías. A
-  // diferencia de un balance mensual (ingresos del mes - gastos del mes),
-  // este no se reinicia cada mes ni depende de en qué día cae el corte.
-  const balanceTotal = useMemo(
-    () => Object.values(saldoPorCategoria).reduce((sum, s) => sum + s, 0),
-    [saldoPorCategoria]
-  );
+  const {
+    totalMes,
+    totalSemana,
+    gastoSemanaPorCategoria,
+    gastoMesPorCategoria,
+    movimientosDeuda,
+    asignadoPorCategoria,
+    saldoPorCategoria,
+    balanceTotal,
+  } = useTotalesYSaldos({ expenses, debts, allCategories, fundings, transfers, savingsContributions, monthKey });
 
   const financialContext = useMemo(
     () => buildFinancialContext({
@@ -336,39 +257,8 @@ export function Dashboard() {
     return fundings.filter((f) => f.category_id === viewingCategory.id);
   }, [fundings, viewingCategory]);
 
-  // Inventario de equipos: por categoría marcada como inventario, los grupos con
-  // compras y sin ventas. Los que pasan del plazo generan un aviso arriba.
-  const equiposPorCategoria = useMemo(() => {
-    const map = {};
-    for (const cat of allCategories) {
-      if (cat.es_inventario) {
-        map[cat.id] = equiposSinVender({ categoryId: cat.id, expenses, fundings, estados: inventoryStatus.estados });
-      }
-    }
-    return map;
-  }, [allCategories, expenses, fundings, inventoryStatus.estados]);
-  const equiposAtrasados = useMemo(
-    () =>
-      allCategories
-        .filter((c) => c.es_inventario)
-        .flatMap((c) => (equiposPorCategoria[c.id] || []).filter((e) => !e.estado && e.atrasado).map((e) => ({ ...e, categoria: c }))),
-    [allCategories, equiposPorCategoria]
-  );
-
-  // Grupos ("agrupar como") ya usados, para sugerirlos en los formularios.
-  const etiquetasConocidas = (categoryId) => etiquetasDe([...expenses, ...fundings], categoryId);
-
-  // Sugerencias de grupo al escribir un gasto o una venta. En categorías de inventario
-  // (celulares) solo se ofrecen los equipos que siguen sin vender, no los ya vendidos
-  // ni los que quedaron para repuestos o dados por pérdida.
-  const sugerenciasDeGrupos = (categoryId) => {
-    const sinVender = (id) => pendientes(equiposPorCategoria[id] || []).map((e) => e.nombre);
-    const esInventario = (id) => !!allCategories.find((c) => c.id === id)?.es_inventario;
-    if (categoryId) return esInventario(categoryId) ? sinVender(categoryId) : etiquetasConocidas(categoryId);
-    const deOtras = etiquetasDe([...expenses, ...fundings].filter((x) => !esInventario(x.category_id)));
-    const deInventario = allCategories.filter((c) => c.es_inventario).flatMap((c) => sinVender(c.id));
-    return [...new Set([...deOtras, ...deInventario])];
-  };
+  const { equiposPorCategoria, resumenDeInventario, equiposAtrasados, etiquetasConocidas, sugerenciasDeGrupos } =
+    useInventarioEquipos({ allCategories, expenses, fundings, estados: inventoryStatus.estados });
 
   const {
     planActivoPorCategoria,
@@ -762,7 +652,156 @@ export function Dashboard() {
     setPresetExpenseCategoryId(null);
   }, []);
 
+  const valorDelContexto = {
+    addContribution,
+    addDebt,
+    addGoal,
+    addIncomeFundings,
+    addRecurring,
+    addTransfer,
+    ajustando,
+    allCategories,
+    asegurarSaldo,
+    asignadoPorCategoria,
+    cancelarAjuste,
+    catError,
+    categories,
+    categoriesHook,
+    categoryManagement,
+    cerrarResumen,
+    closeNewRecordModal,
+    closedMonths,
+    closingGoal,
+    confirmarAjuste,
+    contributingGoal,
+    debts,
+    debtsError,
+    distributingIncome,
+    editingCategoryDirect,
+    editingDebt,
+    editingExpense,
+    editingFunding,
+    editingGoal,
+    editingIncome,
+    editingPlan,
+    editingRecurring,
+    editingTransfer,
+    equipoVendido,
+    equiposAtrasados,
+    equiposPorCategoria,
+    expenses,
+    expensesDeCategoriaEnDetalle,
+    financialContext,
+    fundingCategory,
+    fundings,
+    fundingsDeCategoriaEnDetalle,
+    gastoMesPorCategoria,
+    gastoSemanaPorCategoria,
+    goals,
+    goalsError,
+    habits,
+    handleAddExpense,
+    handleAddFunding,
+    handleAddIncome,
+    handleCloseGoal,
+    handleCreateWeeklyPlan,
+    handleDelete,
+    handleDeleteCategoryFromDetail,
+    handleDeleteContribution,
+    handleDeleteDebt,
+    handleDeleteGoal,
+    handleDeleteIncomeFromDetail,
+    handleDeleteRecurring,
+    handleEditGoal,
+    handleEditIncomeSubmit,
+    handleMarkDebtPaid,
+    handleRenameGroup,
+    handleReopenGoal,
+    handleStopWeeklyPlan,
+    handleUndoFunding,
+    handleUndoTransfer,
+    handleUpdateExpense,
+    handleUpdateWeeklyPlan,
+    incomeAjuste,
+    incomes,
+    inventoryStatus,
+    markDebtAsPaid,
+    monthKey,
+    mostrarResumen,
+    newRecordType,
+    payingDebt,
+    planActivoPorCategoria,
+    presetExpenseCategoryId,
+    recurring,
+    recurringError,
+    resumenDeInventario,
+    resumenItems,
+    saldoPorCategoria,
+    savingsContributions,
+    semanaPorCategoria,
+    setClosingGoal,
+    setContributingGoal,
+    setDistributingIncome,
+    setEditingCategoryDirect,
+    setEditingDebt,
+    setEditingExpense,
+    setEditingFunding,
+    setEditingGoal,
+    setEditingIncome,
+    setEditingPlan,
+    setEditingRecurring,
+    setEditingTransfer,
+    setEquipoVendido,
+    setFundingCategory,
+    setGoalCompleted,
+    setNewRecordType,
+    setPayingDebt,
+    setPresetExpenseCategoryId,
+    setShowAssistant,
+    setShowCalendar,
+    setShowDebtModal,
+    setShowGoalModal,
+    setShowManageCategories,
+    setShowNewRecordModal,
+    setShowRecurringModal,
+    setShowSearchModal,
+    setShowSettings,
+    setSummaryModal,
+    setTransferFromCategory,
+    setViewingCategory,
+    setViewingGoal,
+    setWeeklyPlanCategory,
+    showAssistant,
+    showCalendar,
+    showDebtModal,
+    showGoalModal,
+    showManageCategories,
+    showNewRecordModal,
+    showRecurringModal,
+    showSearchModal,
+    showSettings,
+    sugerenciasDeGrupos,
+    summaryModal,
+    toggleActivo,
+    totalByGoal,
+    transferFromCategory,
+    transfers,
+    updateContribution,
+    updateDebt,
+    updateFunding,
+    updateRecurring,
+    updateTransfer,
+    user,
+    viewingCategory,
+    viewingGoal,
+    volverAEditar,
+    weeklyClosures,
+    weeklyPlanCategory,
+    weeklyPlans,
+  };
+
   return (
+    <DashboardProvider value={valorDelContexto}>
     <div className="dashboard">
       <Header
         totalMes={totalMes}
@@ -865,595 +904,16 @@ export function Dashboard() {
       </nav>
 
       <main className="dashboard__content">
-        {activeSection === 'overview' && (
-          <>
-            {mostrarResumen && (
-              <WeeklySummaryCard items={resumenItems} categorias={allCategories} onDismiss={cerrarResumen} />
-            )}
-            {equiposAtrasados.length > 0 && (
-              <InventoryAlert equipos={equiposAtrasados} onOpen={(cat) => setViewingCategory(cat)} />
-            )}
-            <section className="dashboard__section dashboard__section--wide">
-              <div className="dashboard__section-header">
-                <h2 className="dashboard__section-title">Categorías</h2>
-                <button className="dashboard__add-link" onClick={() => setShowManageCategories(true)}>
-                  Editar
-                </button>
-              </div>
-
-              {catError && <p className="dashboard__error">{catError}</p>}
-              <div className="budget-scroll">
-                {categories.map((cat) => (
-                  <BudgetCard
-                    key={cat.id}
-                    category={cat}
-                    asignado={asignadoPorCategoria[cat.id] || 0}
-                    saldo={saldoPorCategoria[cat.id] || 0}
-                    gastadoSemana={gastoSemanaPorCategoria[cat.id] || 0}
-                    gastadoMes={gastoMesPorCategoria[cat.id] || 0}
-                    semana={semanaPorCategoria[cat.id]}
-                    onOpenDetail={() => setViewingCategory(cat)}
-                    onAddExpense={() => {
-                      setPresetExpenseCategoryId(cat.id);
-                      setNewRecordType('expense');
-                      setShowNewRecordModal(true);
-                    }}
-                    onAddFunds={() => {
-                      setFundingCategory(cat);
-                    }}
-                    onOpenTransfer={() => {
-                      setTransferFromCategory(cat);
-                    }}
-                  />
-                ))}
-              </div>
-
-              {transfers.length > 0 && (
-                <div className="dashboard__transfers">
-                  <span className="dashboard__transfers-title">Movimientos entre categorías</span>
-                  <TransferHistory transfers={transfers} onUndo={handleUndoTransfer} onEdit={setEditingTransfer} />
-                </div>
-              )}
-            </section>
-
-            <section className="dashboard__section dashboard__section--wide">
-              <div className="dashboard__section-header">
-                <h2 className="dashboard__section-title">Ingresos</h2>
-              </div>
-              <IncomesSection
-                incomes={incomes}
-                fundings={fundings}
-                onEdit={setEditingIncome}
-                onDelete={handleDeleteIncomeFromDetail}
-                onDistribute={setDistributingIncome}
-              />
-            </section>
-
-            <div className="dashboard__row">
-              <section className="dashboard__section dashboard__section--half">
-                <div className="dashboard__section-header">
-                  <h2 className="dashboard__section-title">Tendencia (últimos 6 meses)</h2>
-                  <button
-                    className="dashboard__add-link"
-                    onClick={() => setSummaryModal({ initialMonthKey: closedMonths[0] || null })}
-                  >
-                    📅 Resumen
-                  </button>
-                </div>
-                <Suspense fallback={<div className="trend-chart-skeleton" />}>
-                  <MonthlyTrendChart expenses={expenses} />
-                </Suspense>
-              </section>
-
-              <section className="dashboard__section dashboard__section--half">
-                <h2 className="dashboard__section-title">Gasto por categoría este mes</h2>
-                <Suspense fallback={<div className="trend-chart-skeleton" />}>
-                  <CategoryPieChart expenses={expenses} categories={allCategories} monthKey={monthKey} />
-                </Suspense>
-              </section>
-            </div>
-          </>
-        )}
-
-        {activeSection === 'savings' && (
-          <div className="dashboard__row">
-            <section className="dashboard__section dashboard__section--half">
-              <div className="dashboard__section-header">
-                <h2 className="dashboard__section-title">Metas de ahorro</h2>
-                <button className="dashboard__add-link" onClick={() => setShowGoalModal(true)}>+ Nueva</button>
-              </div>
-              {goalsError && <p className="dashboard__error">{goalsError}</p>}
-              {goals.length === 0 ? (
-                <p className="dashboard__empty">Sin metas todavía. Crea una para empezar a ahorrar.</p>
-              ) : (
-                <div className="budget-scroll budget-scroll--compact">
-                  {[...goals].sort((a, b) => Boolean(a.completed_at) - Boolean(b.completed_at)).map((goal) => (
-                    <GoalCard
-                      key={goal.id}
-                      goal={goal}
-                      acumulado={totalByGoal(goal.id)}
-                      onAportar={() => setContributingGoal(goal)}
-                      onEdit={setEditingGoal}
-                      onVerAportes={setViewingGoal}
-                      onDelete={handleDeleteGoal}
-                      onCerrar={handleCloseGoal}
-                      onReabrir={handleReopenGoal}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="dashboard__section dashboard__section--half">
-              <div className="dashboard__section-header">
-                <h2 className="dashboard__section-title">Gastos recurrentes</h2>
-                <button className="dashboard__add-link" onClick={() => setShowRecurringModal(true)}>+ Nuevo</button>
-              </div>
-              {recurringError && <p className="dashboard__error">{recurringError}</p>}
-              {recurring.length === 0 ? (
-                <p className="dashboard__empty">Sin gastos recurrentes. Agrega arriendo, suscripciones, etc.</p>
-              ) : (
-                <div className="recurring-list">
-                  {recurring.map((r) => (
-                    <RecurringExpenseRow
-                      key={r.id}
-                      recurring={r}
-                      onToggle={toggleActivo}
-                      onEdit={setEditingRecurring}
-                      onDelete={handleDeleteRecurring}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {activeSection === 'debts' && (
-          <section className="dashboard__section dashboard__section--wide">
-            <div className="dashboard__section-header">
-              <h2 className="dashboard__section-title">Deudas y préstamos</h2>
-              <button className="dashboard__add-link" onClick={() => setShowDebtModal(true)}>+ Nueva</button>
-            </div>
-            {debtsError && <p className="dashboard__error">{debtsError}</p>}
-            <DebtsSection debts={debts} onMarkPaid={handleMarkDebtPaid} onEdit={setEditingDebt} onDelete={handleDeleteDebt} />
-          </section>
-        )}
-
-        {activeSection === 'calendar' && (
-          <section className="dashboard__section dashboard__section--wide">
-            <div className="dashboard__section-header">
-              <h2 className="dashboard__section-title">Calendario de gastos</h2>
-              <button className="dashboard__add-link" onClick={() => setShowCalendar((v) => !v)}>
-                {showCalendar ? 'Ocultar' : 'Ver calendario'}
-              </button>
-            </div>
-            {showCalendar && (
-              <ExpenseCalendar expenses={expenses} onEdit={setEditingExpense} onDelete={handleDelete} />
-            )}
-          </section>
-        )}
+        {activeSection === 'overview' && <SeccionInicio />}
+        {activeSection === 'savings' && <SeccionAhorro />}
+        {activeSection === 'debts' && <SeccionPrestamos />}
+        {activeSection === 'calendar' && <SeccionCalendario />}
       </main>
 
-      <Modal open={showNewRecordModal} onClose={closeNewRecordModal} title="Nuevo registro">
-        <SegmentedControl
-          options={[
-            { value: 'expense', label: 'Gasto' },
-            { value: 'income', label: 'Ingreso' },
-          ]}
-          value={newRecordType}
-          onChange={setNewRecordType}
-        />
-        {newRecordType === 'expense' ? (
-          categories.length > 0 && (
-            <ExpenseForm
-              categories={categories}
-              expenses={expenses}
-              defaultCategoryId={presetExpenseCategoryId}
-              saldosPorCategoria={saldoPorCategoria}
-              lookupHabit={habits.lookup}
-              sugerirGrupos={sugerenciasDeGrupos}
-              onSubmit={handleAddExpense}
-              onDone={closeNewRecordModal}
-              categoryManagement={categoryManagement}
-            />
-          )
-        ) : (
-          <IncomeForm
-            categories={categories}
-            etiquetasSugeridas={sugerenciasDeGrupos()}
-            onSubmit={handleAddIncome}
-            onDone={closeNewRecordModal}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!editingExpense} onClose={() => setEditingExpense(null)} title="Editar gasto">
-        {editingExpense && (
-          <ExpenseForm
-            categories={categories}
-            expenses={expenses}
-            expense={editingExpense}
-            saldosPorCategoria={saldoPorCategoria}
-            lookupHabit={habits.lookup}
-              sugerirGrupos={sugerenciasDeGrupos}
-            onSubmit={handleUpdateExpense}
-            onDone={() => setEditingExpense(null)}
-            categoryManagement={categoryManagement}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!editingIncome} onClose={() => setEditingIncome(null)} title="Editar ingreso">
-        {editingIncome && (
-          <IncomeForm
-            income={editingIncome}
-            onSubmit={handleEditIncomeSubmit}
-            onDone={() => setEditingIncome(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!closingGoal} onClose={() => setClosingGoal(null)} title="Cerrar meta">
-        {closingGoal && (
-          <CloseGoalForm
-            goal={closingGoal}
-            onSubmit={(datos) => setGoalCompleted(closingGoal.id, true, datos)}
-            onDone={() => setClosingGoal(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!editingGoal} onClose={() => setEditingGoal(null)} title="Editar meta de ahorro">
-        {editingGoal && (
-          <GoalForm
-            goal={editingGoal}
-            ahorrado={totalByGoal(editingGoal.id)}
-            categories={categories}
-            saldoPorCategoria={saldoPorCategoria}
-            onSubmit={(valores) => handleEditGoal(editingGoal, valores)}
-            onDone={() => setEditingGoal(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={showGoalModal} onClose={() => setShowGoalModal(false)} title="Nueva meta de ahorro">
-        <GoalForm onSubmit={addGoal} onDone={() => setShowGoalModal(false)} />
-      </Modal>
-
-      <Modal open={showDebtModal} onClose={() => setShowDebtModal(false)} title="Deuda o préstamo">
-        <DebtForm categories={categories} saldoPorCategoria={saldoPorCategoria} asegurarSaldo={asegurarSaldo} onSubmit={addDebt} onDone={() => setShowDebtModal(false)} />
-      </Modal>
-
-      <GlobalSearchModal
-        open={showSearchModal}
-        onClose={() => setShowSearchModal(false)}
-        expenses={expenses}
-        incomes={incomes}
-        debts={debts}
-        categories={allCategories}
-        onSelectExpense={setEditingExpense}
-        onSelectIncome={setEditingIncome}
-      />
-
-      <AssistantModal
-        open={showAssistant}
-        onClose={() => setShowAssistant(false)}
-        context={financialContext}
-      />
-
-      <Modal
-        open={!!contributingGoal}
-        onClose={() => setContributingGoal(null)}
-        title="Registrar aporte"
-      >
-        {contributingGoal && (
-          <ContributionForm
-            goal={contributingGoal}
-            categories={categories}
-            saldoPorCategoria={saldoPorCategoria}
-            asegurarSaldo={asegurarSaldo}
-            onSubmit={addContribution}
-            onDone={() => setContributingGoal(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={showRecurringModal} onClose={() => setShowRecurringModal(false)} title="Nuevo gasto recurrente">
-        {categories.length > 0 && (
-          <RecurringExpenseForm
-            categories={categories}
-            onSubmit={addRecurring}
-            onDone={() => setShowRecurringModal(false)}
-            categoryManagement={categoryManagement}
-          />
-        )}
-      </Modal>
-
-      <Modal
-        open={!!transferFromCategory}
-        onClose={() => setTransferFromCategory(null)}
-        title="Mover plata"
-      >
-        {transferFromCategory && (
-          <TransferForm
-            fromCategory={transferFromCategory}
-            disponibleOrigen={saldoPorCategoria[transferFromCategory.id] || 0}
-            categories={categories}
-            onSubmit={addTransfer}
-            onDone={() => setTransferFromCategory(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal
-        open={!!fundingCategory}
-        onClose={() => {
-          setFundingCategory(null);
-          setEquipoVendido(null);
-        }}
-        title={equipoVendido ? 'Marcar como vendido' : 'Agregar plata'}
-      >
-        {fundingCategory && (
-          <AddFundingForm
-            category={fundingCategory}
-            equipoVendido={equipoVendido}
-            etiquetasSugeridas={sugerenciasDeGrupos(fundingCategory.id)}
-            onSubmit={handleAddFunding}
-            onDone={() => {
-              setFundingCategory(null);
-              setEquipoVendido(null);
-            }}
-          />
-        )}
-      </Modal>
-
-      <SettingsModal
-        open={showSettings}
-        onClose={() => setShowSettings(false)}
-        userId={user?.id}
-        datos={{
-          expenses,
-          incomes,
-          fundings,
-          transfers,
-          goals,
-          contributions: savingsContributions,
-          debts,
-          recurring,
-          plans: weeklyPlans,
-          categories: allCategories,
-          saldoPorCategoria,
-        }}
-      />
-
-      <EditFundingModal
-        funding={editingFunding}
-        onClose={() => setEditingFunding(null)}
-        incomes={incomes}
-        fundings={fundings}
-        allCategories={allCategories}
-        saldoPorCategoria={saldoPorCategoria}
-        etiquetasSugeridas={editingFunding ? sugerenciasDeGrupos(editingFunding.category_id) : []}
-        onSubmit={(cambios) => updateFunding(editingFunding.id, cambios)}
-      />
-
-      <IncomeAdjustModal
-        ajuste={incomeAjuste}
-        ajustando={ajustando}
-        onConfirm={confirmarAjuste}
-        onBack={volverAEditar}
-        onClose={cancelarAjuste}
-      />
-
-      <Modal open={!!editingDebt} onClose={() => setEditingDebt(null)} title="Editar deuda o préstamo">
-        {editingDebt && (
-          <DebtForm
-            debt={editingDebt}
-            categories={categories}
-            saldoPorCategoria={saldoPorCategoria}
-            asegurarSaldo={asegurarSaldo}
-            onSubmit={(valores) => updateDebt(editingDebt.id, valores)}
-            onDone={() => setEditingDebt(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!payingDebt} onClose={() => setPayingDebt(null)} title="Marcar como saldada">
-        {payingDebt && (
-          <PayDebtForm
-            debt={payingDebt}
-            categories={categories}
-            saldoPorCategoria={saldoPorCategoria}
-            asegurarSaldo={asegurarSaldo}
-            onSubmit={(debt, opciones) => markDebtAsPaid(debt.id, opciones)}
-            onDone={() => setPayingDebt(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!editingTransfer} onClose={() => setEditingTransfer(null)} title="Editar movimiento">
-        {editingTransfer && (
-          <EditTransferForm
-            transfer={editingTransfer}
-            disponibleOrigen={(saldoPorCategoria[editingTransfer.from_category_id] || 0) + Number(editingTransfer.monto)}
-            onSubmit={(valores) => updateTransfer(editingTransfer.id, valores)}
-            onDone={() => setEditingTransfer(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!editingRecurring} onClose={() => setEditingRecurring(null)} title="Editar gasto recurrente">
-        {editingRecurring && (
-          <RecurringExpenseForm
-            recurring={editingRecurring}
-            categories={categories}
-            onSubmit={(valores) => updateRecurring(editingRecurring.id, valores)}
-            onDone={() => setEditingRecurring(null)}
-            categoryManagement={categoryManagement}
-          />
-        )}
-      </Modal>
-
-      <GoalDetailModal
-        goal={viewingGoal}
-        contributions={savingsContributions}
-        categories={categories}
-        allCategories={allCategories}
-        saldoPorCategoria={saldoPorCategoria}
-        asegurarSaldo={asegurarSaldo}
-        onUpdate={updateContribution}
-        onDelete={handleDeleteContribution}
-        onClose={() => setViewingGoal(null)}
-      />
-
-      <Modal open={!!editingPlan} onClose={() => setEditingPlan(null)} title="Editar presupuesto semanal">
-        {editingPlan && (
-          <WeeklyPlanForm
-            category={editingPlan.category}
-            saldo={saldoPorCategoria[editingPlan.category.id] || 0}
-            otrasCategorias={categories.filter((c) => c.id !== editingPlan.category.id)}
-            plan={editingPlan.plan}
-            minSemanas={Math.max(1, ...weeklyClosures.filter((c) => c.plan_id === editingPlan.plan.id).map((c) => c.semana_num))}
-            onSubmit={handleUpdateWeeklyPlan}
-            onDone={() => setEditingPlan(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!distributingIncome} onClose={() => setDistributingIncome(null)} title="Repartir ingreso">
-        {distributingIncome && (() => {
-          const repartido = fundings
-            .filter((f) => f.income_id === distributingIncome.id)
-            .reduce((sum, f) => sum + Number(f.monto), 0);
-          return (
-            <DistributeIncomeForm
-              income={distributingIncome}
-              restante={Math.max(0, Number(distributingIncome.monto) - repartido)}
-              categories={categories}
-              etiquetasSugeridas={sugerenciasDeGrupos()}
-              onSubmit={(reparto, etiqueta) => addIncomeFundings(distributingIncome.id, reparto, etiqueta)}
-              onDone={() => setDistributingIncome(null)}
-            />
-          );
-        })()}
-      </Modal>
-
-      <Modal open={!!weeklyPlanCategory} onClose={() => setWeeklyPlanCategory(null)} title="Presupuesto semanal">
-        {weeklyPlanCategory && (
-          <WeeklyPlanForm
-            category={weeklyPlanCategory}
-            saldo={saldoPorCategoria[weeklyPlanCategory.id] || 0}
-            otrasCategorias={categories.filter((c) => c.id !== weeklyPlanCategory.id)}
-            onSubmit={handleCreateWeeklyPlan}
-            onDone={() => setWeeklyPlanCategory(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!viewingCategory} onClose={() => setViewingCategory(null)} title="Detalle de categoría">
-        {viewingCategory && (
-          <CategoryDetailModal
-            category={viewingCategory}
-            asignado={asignadoPorCategoria[viewingCategory.id] || 0}
-            saldo={saldoPorCategoria[viewingCategory.id] || 0}
-            gastadoSemana={gastoSemanaPorCategoria[viewingCategory.id] || 0}
-            gastadoMes={gastoMesPorCategoria[viewingCategory.id] || 0}
-            fundingsDeCategoria={fundingsDeCategoriaEnDetalle}
-            onUndoFunding={handleUndoFunding}
-            onDeleteIncome={handleDeleteIncomeFromDetail}
-            onEditFunding={(f) => {
-              setViewingCategory(null);
-              setEditingFunding(f);
-            }}
-            plan={planActivoPorCategoria[viewingCategory.id]}
-            semana={semanaPorCategoria[viewingCategory.id]}
-            nombreCategoriaSobrante={
-              allCategories.find((c) => c.id === planActivoPorCategoria[viewingCategory.id]?.sobrante_category_id)?.nombre
-            }
-            onActivarPresupuesto={() => {
-              setWeeklyPlanCategory(viewingCategory);
-              setViewingCategory(null);
-            }}
-            onRenameGroup={(nombre) => handleRenameGroup(viewingCategory.id, nombre)}
-            esInventario={!!allCategories.find((c) => c.id === viewingCategory.id)?.es_inventario}
-            equipos={pendientes(equiposPorCategoria[viewingCategory.id] || [])}
-            descartados={descartados(equiposPorCategoria[viewingCategory.id] || [])}
-            onVendido={(nombre) => {
-              setEquipoVendido(nombre);
-              setFundingCategory(viewingCategory);
-              setViewingCategory(null);
-            }}
-            onMarcarEquipo={(nombre, estado) =>
-              inventoryStatus.setEstado(viewingCategory.id, nombre, estado).catch((err) => alertar(err.message))
-            }
-            onToggleInventario={(valor) => categoriesHook.setInventario(viewingCategory.id, valor).catch((err) => alertar(err.message))}
-            onEditarPresupuesto={(plan) => {
-              setEditingPlan({ category: viewingCategory, plan });
-              setViewingCategory(null);
-            }}
-            onApagarPresupuesto={handleStopWeeklyPlan}
-            expensesDeCategoria={expensesDeCategoriaEnDetalle}
-            onAddExpense={() => {
-              setPresetExpenseCategoryId(viewingCategory.id);
-              setNewRecordType('expense');
-              setViewingCategory(null);
-              setShowNewRecordModal(true);
-            }}
-            onAddFunds={() => {
-              setFundingCategory(viewingCategory);
-              setViewingCategory(null);
-            }}
-            onOpenTransfer={() => {
-              setTransferFromCategory(viewingCategory);
-              setViewingCategory(null);
-            }}
-            onEditCategory={() => setEditingCategoryDirect(viewingCategory)}
-            onDeleteCategory={() => handleDeleteCategoryFromDetail(viewingCategory)}
-            onEditExpense={(exp) => {
-              setViewingCategory(null);
-              setEditingExpense(exp);
-            }}
-            onDeleteExpense={handleDelete}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!editingCategoryDirect} onClose={() => setEditingCategoryDirect(null)} title="Editar categoría">
-        {editingCategoryDirect && (
-          <CategoryForm
-            category={editingCategoryDirect}
-            onSubmit={(values) => categoriesHook.updateCategory(editingCategoryDirect.id, values)}
-            onDone={() => setEditingCategoryDirect(null)}
-          />
-        )}
-      </Modal>
-
-      <Modal open={showManageCategories} onClose={() => setShowManageCategories(false)} title="Editar categorías">
-        <ManageCategoriesModal
-          categories={allCategories}
-          onMove={categoriesHook.moveCategory}
-          onToggleHidden={categoriesHook.setHidden}
-          onCheckUsage={categoriesHook.checkCategoryUsage}
-          onDelete={categoriesHook.deleteCategory}
-          onUpdate={categoriesHook.updateCategory}
-          onAdd={categoriesHook.addCategory}
-        />
-      </Modal>
-
-      <MonthlySummaryModal
-        open={!!summaryModal}
-        onClose={() => setSummaryModal(null)}
-        closedMonths={closedMonths}
-        initialMonthKey={summaryModal?.initialMonthKey}
-        expenses={expenses}
-        fundings={fundings}
-        transfers={transfers}
-        contributions={savingsContributions}
-        goals={goals}
-        debts={debts}
-        categories={allCategories}
-      />
+      <ModalesPrincipales />
+      <ModalesDeMovimientos />
+      <ModalesDeDetalle />
     </div>
+    </DashboardProvider>
   );
 }

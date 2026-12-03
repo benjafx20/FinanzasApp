@@ -157,4 +157,34 @@ describe('Dashboard completo', () => {
     expect(await screen.findByText('Los dos PIN no coinciden.')).toBeTruthy();
     expect(hasPin('u1')).toBe(false);
   });
+
+  it('recorre las pestanas y abre los modales de las piezas separadas sin errores', async () => {
+    const errores = vi.spyOn(console, 'error').mockImplementation(() => {});
+    montar();
+    await esperarCarga();
+    await screen.findAllByText('Comida');
+
+    fireEvent.click(screen.getByLabelText('Ahorro'));
+    expect(await screen.findByText('Metas de ahorro')).toBeTruthy();
+    expect(screen.getByText('Gastos recurrentes')).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Prést.'));
+    expect(await screen.findByText('Deudas y préstamos')).toBeTruthy();
+    expect(screen.getByLabelText('Ordenar por')).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Agregar'));
+    expect(await screen.findByText('Nuevo registro')).toBeTruthy();
+
+    cleanup();
+    montar();
+    await esperarCarga();
+    fireEvent.click(screen.getByLabelText('Inicio'));
+    fireEvent.click(await screen.findByLabelText('Ver historial de Comida'));
+    expect(await screen.findByText(/Inventario de equipos/)).toBeTruthy();
+    expect(screen.getByText(/Presupuesto semanal/)).toBeTruthy();
+
+    const graves = errores.mock.calls.filter((c) => /Cannot read|is not defined|is not a function|Minified React|useDashboard/.test(String(c[0])));
+    expect(graves).toEqual([]);
+    errores.mockRestore();
+  });
 });

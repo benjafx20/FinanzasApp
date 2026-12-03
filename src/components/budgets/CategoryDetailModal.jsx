@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useOrdenGuardado } from '../../hooks/useOrdenGuardado';
 import { ChevronDown } from 'lucide-react';
 import { CategoryIcon } from '../../utils/CategoryIcon';
 import { Amount } from '../ui/Amount';
 import { ExpenseCard } from '../expenses/ExpenseCard';
 import { FundingHistory } from './FundingHistory';
+import { OrdenSelect } from '../ui/OrdenSelect';
+import { ordenar } from '../../utils/ordenar';
+import { resumenEquipos } from '../../utils/inventory';
+import { normalizar } from '../../utils/globalSearch';
 import './CategoryDetailModal.css';
 
 // `asignado`: total que le has metido a esta categoría (tu presupuesto real
@@ -77,15 +82,25 @@ export function CategoryDetailModal({
   onDeleteExpense,
 }) {
   const saldoNegativo = saldo < 0;
-  const saldoBajo = !saldoNegativo && asignado > 0 && saldo <= asignado * 0.2;
+  const conPlan = !!plan && semana?.estado === 'activo';
+  const semanaBaja = conPlan && semana.disponible >= 0 && semana.disponible <= semana.monto * 0.2;
+  const saldoBajo = semanaBaja && !saldoNegativo;
   const [expenseLimit, setExpenseLimit] = useState(4);
   const [fundingLimit, setFundingLimit] = useState(4);
   const [grupoActivo, setGrupoActivo] = useState(null);
+  const [ordenGastos, setOrdenGastos] = useOrdenGuardado('detalle-gastos', 'fecha-desc');
+  const [ordenAportes, setOrdenAportes] = useOrdenGuardado('detalle-aportes', 'fecha-desc');
+  const [ordenGrupos, setOrdenGrupos] = useOrdenGuardado('detalle-grupos', 'monto-desc');
+  const [ordenEquipos, setOrdenEquipos] = useOrdenGuardado('inventario', 'fecha-asc');
+  const [verPerdidas, setVerPerdidas] = useState(false);
+  const [busquedaEquipos, setBusquedaEquipos] = useState('');
 
   useEffect(() => {
     setExpenseLimit(4);
     setFundingLimit(4);
     setGrupoActivo(null);
+    setVerPerdidas(false);
+    setBusquedaEquipos('');
   }, [category?.id]);
 
   const expensesOrdenados = useMemo(
@@ -124,29 +139,52 @@ export function CategoryDetailModal({
       actual.ingresado += Number(f.monto);
       porNombre.set(f.etiqueta, actual);
     }
-    return [...porNombre.values()].sort((a, b) => b.gastado + b.ingresado - (a.gastado + a.ingresado));
-  }, [expensesOrdenados, fundingsDeCategoria]);
+    return ordenar([...porNombre.values()], ordenGrupos, {
+      monto: (g) => g.gastado + g.ingresado,
+      nombre: (g) => g.nombre,
+    });
+  }, [expensesOrdenados, fundingsDeCategoria, ordenGrupos]);
 
   const grupoSeleccionado = grupos.find((g) => g.nombre === grupoActivo) || null;
 
-  const expensesFiltrados = grupoActivo
-    ? expensesOrdenados.filter((exp) => exp.etiqueta === grupoActivo)
-    : expensesOrdenados;
+  const expensesFiltrados = useMemo(() => {
+    const base = grupoActivo ? expensesOrdenados.filter((exp) => exp.etiqueta === grupoActivo) : expensesOrdenados;
+    if (ordenGastos === 'fecha-desc') return base;
+    return ordenar(base, ordenGastos, {
+      fecha: (x) => x.fecha,
+      monto: (x) => Number(x.monto),
+      nombre: (x) => x.etiqueta || x.nota || '',
+    });
+  }, [expensesOrdenados, grupoActivo, ordenGastos]);
   const gastosVisibles = expensesFiltrados.slice(0, expenseLimit);
   const hayMasGastos = expensesFiltrados.length > expenseLimit;
 
-  const fundingsFiltrados = grupoActivo
-    ? fundingsDeCategoria.filter((f) => f.etiqueta === grupoActivo)
-    : fundingsDeCategoria;
+  const fundingsFiltrados = useMemo(() => {
+    const base = grupoActivo ? fundingsDeCategoria.filter((f) => f.etiqueta === grupoActivo) : fundingsDeCategoria;
+    return ordenar(base, ordenAportes, {
+      fecha: (f) => f.fecha || '',
+      monto: (f) => Number(f.monto),
+      nombre: (f) => f.etiqueta || f.nota || '',
+    });
+  }, [fundingsDeCategoria, grupoActivo, ordenAportes]);
   const fundingsVisibles = fundingsFiltrados.slice(0, fundingLimit);
   const hayMasFundings = fundingsFiltrados.length > fundingLimit;
 
   const [abiertas, setAbiertas] = useState({});
   const alternar = (clave) => setAbiertas((p) => ({ ...p, [clave]: !p[clave] }));
   const abrir = (clave) => setAbiertas((p) => ({ ...p, [clave]: true }));
-  const plataParada = equipos.reduce((sum, e) => sum + e.costo, 0);
-  const plataPerdida = descartados.filter((e) => e.estado === 'perdida').reduce((sum, e) => sum + e.costo, 0);
-  const nombreEstado = { repuesto: 'Para repuestos', perdida: 'Dado por pérdida' };
+  const { platParada: plataParada, atrasados: cantidadAtrasados } = resumenEquipos(equipos);
+  const textoEquipo = normalizar(busquedaEquipos.trim());
+  const coincide = (e) => !textoEquipo || normalizar(e.nombre).includes(textoEquipo);
+  const totalEquipos = equipos.length + descartados.length;
+  const repuestos = descartados.filter((e) => e.estado === 'repuesto' && coincide(e));
+  const perdidas = descartados.filter((e) => e.estado === 'perdida' && coincide(e));
+  const plataPerdida = perdidas.reduce((sum, e) => sum + e.costo, 0);
+  const equiposOrdenados = ordenar(equipos.filter(coincide), ordenEquipos, {
+    fecha: (e) => e.primeraCompra,
+    monto: (e) => e.costo,
+    nombre: (e) => e.nombre,
+  });
   const filaEquipo = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 13 };
 
   return (
@@ -162,7 +200,7 @@ export function CategoryDetailModal({
       </div>
 
       {saldoBajo && (
-        <span className="category-detail__aviso">⚠ Queda poco saldo en esta categoría</span>
+        <span className="category-detail__aviso">⚠ Queda poco de lo disponible esta semana</span>
       )}
 
       <span
@@ -186,12 +224,22 @@ export function CategoryDetailModal({
 
       <Seccion
         titulo="Inventario de equipos"
-        resumen={esInventario ? `${equipos.length} sin vender` : 'desactivado'}
+        resumen={esInventario ? `${equipos.length} sin vender${cantidadAtrasados > 0 ? ` · ${cantidadAtrasados} atrasados` : ''}` : 'desactivado'}
         abierta={!!abiertas.inventario}
         onToggle={() => alternar('inventario')}
       >
         {esInventario ? (
           <>
+            {totalEquipos > 3 && (
+              <input
+                type="search"
+                value={busquedaEquipos}
+                onChange={(e) => setBusquedaEquipos(e.target.value)}
+                placeholder="Buscar equipo…"
+                aria-label="Buscar equipo"
+                style={{ padding: '8px 10px', fontSize: 13, borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-ink)', width: '100%' }}
+              />
+            )}
             {equipos.length === 0 ? (
               <p className="dashboard__empty">No tienes equipos sin vender.</p>
             ) : (
@@ -200,7 +248,13 @@ export function CategoryDetailModal({
                   <span>Sin vender: <strong>{equipos.length}</strong></span>
                   <span>Plata parada: <strong><Amount value={plataParada} /></strong></span>
                 </div>
-                {equipos.map((e) => (
+                <OrdenSelect
+                  value={ordenEquipos}
+                  onChange={setOrdenEquipos}
+                  etiquetas={{ 'fecha-asc': 'Fecha: más antiguo primero', 'fecha-desc': 'Fecha: más nuevo primero', 'monto-desc': 'Costo: mayor a menor', 'monto-asc': 'Costo: menor a mayor' }}
+                />
+                {equiposOrdenados.length === 0 && <p className="dashboard__empty">Ningún equipo coincide con la búsqueda.</p>}
+                {equiposOrdenados.map((e) => (
                   <div key={e.nombre} style={filaEquipo}>
                     <span>
                       <strong>{e.nombre}</strong>: <Amount value={e.costo} /> · {e.dias === 1 ? '1 día' : `${e.dias} días`}
@@ -221,22 +275,45 @@ export function CategoryDetailModal({
                 ))}
               </>
             )}
-            {descartados.length > 0 && (
+            {repuestos.length > 0 && (
               <>
                 <p className="dashboard__empty">
-                  <strong>Ya no se venden ({descartados.length})</strong>
-                  {plataPerdida > 0 && <> · pérdida: <Amount value={plataPerdida} /></>}
+                  <strong>Para repuestos ({repuestos.length})</strong>
                 </p>
-                {descartados.map((e) => (
+                {repuestos.map((e) => (
                   <div key={e.nombre} style={filaEquipo}>
                     <span>
-                      <strong>{e.nombre}</strong> · {nombreEstado[e.estado]} · <Amount value={e.costo} />
+                      <strong>{e.nombre}</strong> · <Amount value={e.costo} />
                     </span>
                     <button type="button" className="category-detail__show-more" onClick={() => onMarcarEquipo(e.nombre, null)}>
                       Volver a inventario
                     </button>
                   </div>
                 ))}
+              </>
+            )}
+            {perdidas.length > 0 && (
+              <>
+                <button type="button" className="category-detail__show-more" onClick={() => setVerPerdidas((v) => !v)}>
+                  {verPerdidas ? 'Ocultar pérdidas' : `Ver pérdidas (${perdidas.length})`}
+                </button>
+                {verPerdidas && (
+                  <>
+                    <p className="dashboard__empty">
+                      <strong>Dados por pérdida</strong> · total: <Amount value={plataPerdida} />
+                    </p>
+                    {perdidas.map((e) => (
+                      <div key={e.nombre} style={filaEquipo}>
+                        <span>
+                          <strong>{e.nombre}</strong> · <Amount value={e.costo} />
+                        </span>
+                        <button type="button" className="category-detail__show-more" onClick={() => onMarcarEquipo(e.nombre, null)}>
+                          Volver a inventario
+                        </button>
+                      </div>
+                    ))}
+                  </>
+                )}
               </>
             )}
             <button type="button" className="category-detail__show-more" onClick={() => onToggleInventario(false)}>
@@ -307,6 +384,12 @@ export function CategoryDetailModal({
 
       {grupos.length > 0 && (
         <Seccion titulo="Grupos" resumen={`${grupos.length}`} abierta={!!abiertas.grupos} onToggle={() => alternar('grupos')}>
+          <OrdenSelect
+            value={ordenGrupos}
+            onChange={setOrdenGrupos}
+            opciones={['monto-desc', 'monto-asc', 'nombre-asc', 'nombre-desc']}
+            etiquetas={{ 'monto-desc': 'Movimiento: mayor a menor', 'monto-asc': 'Movimiento: menor a mayor' }}
+          />
           <div className="category-detail__grupos-lista">
             <button
               type="button"
@@ -365,6 +448,7 @@ export function CategoryDetailModal({
           <p className="dashboard__empty">Todavía no hay gastos en esta categoría.</p>
         ) : (
           <>
+            <OrdenSelect value={ordenGastos} onChange={setOrdenGastos} />
             <div className="expense-list">
               {gastosVisibles.map((exp) => (
                 <ExpenseCard key={exp.id} expense={exp} onEdit={onEditExpense} onDelete={onDeleteExpense} />
@@ -389,6 +473,7 @@ export function CategoryDetailModal({
           <p className="dashboard__empty">Todavía no hay aportes en {grupoActivo ? 'este grupo' : 'esta categoría'}.</p>
         ) : (
           <>
+            <OrdenSelect value={ordenAportes} onChange={setOrdenAportes} />
             <FundingHistory
               fundings={fundingsVisibles}
               onUndo={onUndoFunding}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { searchAll } from './globalSearch';
+import { searchAll, filtrarResultados, cantidadFiltros, FILTROS_VACIOS } from './globalSearch';
 
 const categorias = [{ id: 'c1', nombre: 'Bencina' }, { id: 'c2', nombre: 'Comida' }];
 const gastos = [
@@ -46,5 +46,29 @@ describe('searchAll', () => {
     const r = searchAll({ query: 'a', expenses: gastos, incomes: ingresos, debts: deudas, categories: categorias });
     const fechas = r.map((x) => x.fecha);
     expect(fechas).toEqual([...fechas].sort().reverse());
+  });
+});
+
+describe('filtros del buscador', () => {
+  const todo = () => searchAll({ query: '', permitirVacio: true, expenses: gastos, incomes: ingresos, debts: deudas, categories: categorias });
+
+  it('sin texto y permitiendo vacio devuelve todo', () => {
+    expect(todo()).toHaveLength(6);
+  });
+  it('filtra por tipo', () => {
+    const r = filtrarResultados(todo(), { ...FILTROS_VACIOS, tipo: 'deuda' });
+    expect(r.map((x) => x.id).sort()).toEqual(['d1', 'd2']);
+  });
+  it('filtra por categoria y deja solo gastos', () => {
+    const r = filtrarResultados(todo(), { ...FILTROS_VACIOS, categoryId: 'c2' });
+    expect(r.map((x) => x.id)).toEqual(['g2']);
+  });
+  it('filtra por rango de fechas y de montos', () => {
+    const r = filtrarResultados(todo(), { ...FILTROS_VACIOS, desde: '2026-11-02', hasta: '2026-11-04', min: '10000' });
+    expect(r.map((x) => x.id)).toEqual(['d1', 'g1']);
+  });
+  it('cuenta los filtros activos', () => {
+    expect(cantidadFiltros(FILTROS_VACIOS)).toBe(0);
+    expect(cantidadFiltros({ ...FILTROS_VACIOS, tipo: 'gasto', min: '0' })).toBe(2);
   });
 });

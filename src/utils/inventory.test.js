@@ -67,3 +67,23 @@ describe('equipos para repuestos o dados por pérdida', () => {
     expect(pendientes(equiposSinVender(base))).toHaveLength(2);
   });
 });
+
+describe('resumenes de inventario', () => {
+  const eq = (nombre, costo, atrasado, estado = null) => ({ nombre, costo, atrasado, estado });
+
+  it('resumenEquipos ignora repuestos y perdidas', async () => {
+    const { resumenEquipos } = await import('./inventory');
+    const r = resumenEquipos([eq('a', 100, true), eq('b', 50, false), eq('c', 70, true, 'perdida'), eq('d', 30, false, 'repuesto')]);
+    expect(r).toEqual({ sinVender: 2, platParada: 150, atrasados: 1 });
+  });
+
+  it('resumenInventario junta categorias de inventario y deja la categoria en cada atrasado', async () => {
+    const { resumenInventario } = await import('./inventory');
+    const cats = [{ id: 'c1', es_inventario: true }, { id: 'c2', es_inventario: false }, { id: 'c3', es_inventario: true }];
+    const porCat = { c1: [eq('a', 100, true)], c2: [eq('x', 999, true)], c3: [eq('b', 40, false), eq('c', 60, true)] };
+    const r = resumenInventario(cats, porCat);
+    expect(r.sinVender).toBe(3);
+    expect(r.platParada).toBe(200);
+    expect(r.atrasados.map((e) => `${e.nombre}:${e.categoria.id}`)).toEqual(['a:c1', 'c:c3']);
+  });
+});
