@@ -1,0 +1,89 @@
+.skeleton {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-ink) 8%, var(--color-surface)) 0%,
+    color-mix(in srgb, var(--color-ink) 3.5%, var(--color-surface)) 45%,
+    color-mix(in srgb, var(--color-ink) 8%, var(--color-surface)) 90%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-brillo 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-brillo {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+.cargando {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skeleton-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.skeleton-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.skeleton-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skeleton-fila__texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.skeleton-encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 30px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.skeleton-pantalla {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 16px;
+  gap: 18px;
+}

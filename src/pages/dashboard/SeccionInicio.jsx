@@ -4,6 +4,7 @@ import { InventoryAlert } from '../../components/inventory/InventoryAlert';
 import { Suspense, lazy } from 'react';
 import { TransferHistory } from '../../components/budgets/TransferHistory';
 import { WeeklySummaryCard } from '../../components/budgets/WeeklySummaryCard';
+import { SkeletonInicio } from '../../components/ui/Skeleton';
 import { useDashboard } from './DashboardContext';
 
 const MonthlyTrendChart = lazy(() =>
@@ -19,6 +20,7 @@ export function SeccionInicio() {
     asignadoPorCategoria,
     catError,
     categories,
+    cargandoInicio,
     cerrarResumen,
     closedMonths,
     equiposAtrasados,
@@ -48,6 +50,7 @@ export function SeccionInicio() {
     setViewingCategory,
     transfers,
   } = useDashboard();
+  if (cargandoInicio) return <SkeletonInicio />;
   return (
     <>
       {mostrarResumen && (

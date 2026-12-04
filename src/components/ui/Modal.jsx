@@ -10,6 +10,7 @@ let openModalCount = 0;
 
 export function Modal({ open, onClose, title, children }) {
   const modalSheetRef = useRef(null);
+  const backdropRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -45,6 +46,26 @@ export function Modal({ open, onClose, title, children }) {
       }, 180);
     };
 
+    // Ajusta el modal a la parte visible de la pantalla (sin el teclado)
+    const vv = window.visualViewport;
+    const ajustarAlTeclado = () => {
+      const fondo = backdropRef.current;
+      if (!fondo || !vv) return;
+      fondo.style.top = `${vv.offsetTop}px`;
+      fondo.style.height = `${vv.height}px`;
+      fondo.style.bottom = 'auto';
+      fondo.style.setProperty('--modal-alto', `${Math.round(vv.height * 0.92)}px`);
+      const activo = document.activeElement;
+      if (activo instanceof HTMLElement && modalSheetRef.current?.contains(activo) && ['INPUT', 'TEXTAREA'].includes(activo.tagName)) {
+        activo.scrollIntoView({ block: 'center' });
+      }
+    };
+    if (vv) {
+      ajustarAlTeclado();
+      vv.addEventListener('resize', ajustarAlTeclado);
+      vv.addEventListener('scroll', ajustarAlTeclado);
+    }
+
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('focusin', onFocusIn);
 
@@ -54,6 +75,10 @@ export function Modal({ open, onClose, title, children }) {
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('focusin', onFocusIn);
+      if (vv) {
+        vv.removeEventListener('resize', ajustarAlTeclado);
+        vv.removeEventListener('scroll', ajustarAlTeclado);
+      }
       openModalCount = Math.max(0, openModalCount - 1);
       if (openModalCount === 0) document.body.style.overflow = '';
     };
@@ -70,7 +95,7 @@ export function Modal({ open, onClose, title, children }) {
   // formulario de forma nativa (recargando toda la página) en vez de
   // ejecutar el onSubmit de React. El portal evita el anidamiento.
   return createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
+    <div ref={backdropRef} className="modal-backdrop" onClick={onClose}>
       <div
         ref={modalSheetRef}
         className="modal-sheet"

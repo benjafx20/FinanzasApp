@@ -1,4 +1,6 @@
 @import './styles/theme.css';
+@import './styles/minimal-glass.css';
+@import './styles/utilidades.css';
 
 :root {
   font-family: var(--font-body), sans-serif;

@@ -1,0 +1,87 @@
+/* Estilo minimalista con toques de glassmorphism (solo encabezado, modales y aviso).
+   Usa los colores de cada paleta, asi funciona en claro y oscuro.
+   Va con :root adelante para ganarle a los estilos de cada componente. */
+
+:root {
+  --glass-bg: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  --glass-bg-fuerte: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  --glass-borde: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --glass-filtro: blur(16px) saturate(145%);
+  --glass-sombra: 0 10px 30px -14px color-mix(in srgb, var(--color-ink) 35%, transparent);
+}
+
+/* Fondo: casi liso, con dos manchas suaves para que el vidrio tenga algo que desenfocar */
+:root .dashboard {
+  background:
+    radial-gradient(620px 360px at 8% -6%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 70%),
+    radial-gradient(560px 340px at 100% 4%, color-mix(in srgb, var(--color-mint) 12%, transparent), transparent 70%),
+    var(--color-bg);
+}
+
+/* Minimalista: superficies planas, bordes finos, sin degradados ni brillos */
+:root .dashboard__section,
+:root .dashboard__screen-header {
+  background: var(--color-surface);
+  box-shadow: none;
+}
+
+:root .budget-card {
+  background: var(--color-surface);
+}
+
+/* Encabezado en vidrio */
+:root .app-header {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-filtro);
+  backdrop-filter: var(--glass-filtro);
+  border: 1px solid var(--glass-borde);
+  border-radius: 26px;
+  box-shadow: var(--glass-sombra), inset 0 1px 0 color-mix(in srgb, white 35%, transparent);
+}
+
+/* Modales en vidrio */
+:root .modal-backdrop {
+  background: color-mix(in srgb, var(--color-ink) 38%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+:root .modal-sheet {
+  background: var(--glass-bg-fuerte);
+  -webkit-backdrop-filter: var(--glass-filtro);
+  backdrop-filter: var(--glass-filtro);
+  border: 1px solid var(--glass-borde);
+  border-bottom: none;
+  box-shadow: 0 -12px 40px -16px color-mix(in srgb, var(--color-ink) 40%, transparent);
+}
+
+@media (min-width: 640px) {
+  :root .modal-sheet { border-bottom: 1px solid var(--glass-borde); }
+}
+
+/* Aviso de abajo en vidrio oscuro */
+:root .toast-vidrio {
+  background: color-mix(in srgb, var(--color-ink) 84%, transparent);
+  color: var(--color-surface);
+  -webkit-backdrop-filter: var(--glass-filtro);
+  backdrop-filter: var(--glass-filtro);
+  border: 1px solid color-mix(in srgb, var(--color-surface) 16%, transparent);
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45);
+  animation: toast-entra 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes toast-entra {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .toast-vidrio { animation: none; }
+}
+
+/* Sin soporte de desenfoque: colores solidos para que se lea igual */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root .app-header { background: var(--color-surface); }
+  :root .modal-sheet { background: var(--color-surface); }
+  :root .toast-vidrio { background: var(--color-ink); }
+}

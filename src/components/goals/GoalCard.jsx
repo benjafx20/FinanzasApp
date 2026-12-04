@@ -13,7 +13,7 @@ export function GoalCard({ goal, acumulado, onAportar, onEdit, onDelete, onCerra
         <span className="goal-card__nombre">
           {goal.nombre} {completa && <span aria-hidden="true">✓</span>}
         </span>
-        <span style={{ display: 'flex', gap: 4 }}>
+        <span className="fila fila--4">
           <button className="goal-card__delete" onClick={() => onEdit(goal)} aria-label={`Editar meta ${goal.nombre}`}>
             <Pencil size={12} />
           </button>

@@ -12,7 +12,7 @@ function CubrirFaltante({ dialogo, onResolve }) {
   const { mensaje, faltante, opciones } = dialogo;
   return (
     <div className="expense-form">
-      <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{mensaje}</p>
+      <p className="pre-linea">{mensaje}</p>
       {opciones.length > 0 ? (
         <div className="input-group">
           <label className="input-label" htmlFor="cubrir-origen">
@@ -54,7 +54,7 @@ function PedirTexto({ dialogo, onResolve }) {
         onResolve(valor);
       }}
     >
-      {dialogo.mensaje && <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{dialogo.mensaje}</p>}
+      {dialogo.mensaje && <p className="pre-linea">{dialogo.mensaje}</p>}
       <Input id="dialogo-texto" type="text" value={valor} onChange={(e) => setValor(e.target.value)} maxLength={dialogo.maxLength} autoFocus />
       <Button type="submit" fullWidth disabled={!valor.trim()}>
         {dialogo.textoConfirmar}
@@ -91,7 +91,7 @@ export function DialogHost() {
       {actual?.tipo === 'texto' && <PedirTexto key={cola.length} dialogo={actual} onResolve={cerrar} />}
       {actual && actual.tipo !== 'cubrir' && actual.tipo !== 'texto' && (
         <div className="expense-form">
-          <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{actual.mensaje}</p>
+          <p className="pre-linea">{actual.mensaje}</p>
           {actual.tipo === 'confirm' ? (
             <>
               <Button type="button" fullWidth variant={actual.peligro ? 'danger' : 'primary'} onClick={() => cerrar(true)}>

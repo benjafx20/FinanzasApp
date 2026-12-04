@@ -1,8 +1,10 @@
 import { ExpenseCalendar } from '../../components/expenses/ExpenseCalendar';
+import { SkeletonLista } from '../../components/ui/Skeleton';
 import { useDashboard } from './DashboardContext';
 
 export function SeccionCalendario() {
   const {
+    cargandoGastos,
     expenses,
     handleDelete,
     setEditingExpense,
@@ -17,7 +19,8 @@ export function SeccionCalendario() {
           {showCalendar ? 'Ocultar' : 'Ver calendario'}
         </button>
       </div>
-      {showCalendar && (
+      {showCalendar && cargandoGastos && <SkeletonLista filas={3} />}
+      {showCalendar && !cargandoGastos && (
         <ExpenseCalendar expenses={expenses} onEdit={setEditingExpense} onDelete={handleDelete} />
       )}
     </section>

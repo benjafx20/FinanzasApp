@@ -1,18 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { supabase, withSessionRetry } from '../lib/supabaseClient';
 import { fechaInicioPlan } from '../utils/weeklyPlan';
 
 export function useWeeklyPlans(userId) {
   const [plans, setPlans] = useState([]);
   const [closures, setClosures] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const cargadoRef = useRef(false);
-
-  const fetchAll = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchAll } = useCargaDatos(userId, async () => {
     const [pl, cl] = await Promise.all([
       withSessionRetry(() => supabase.from('weekly_plans').select('*').order('created_at', { ascending: false })),
       withSessionRetry(() => supabase.from('weekly_plan_closures').select('*')),
@@ -20,18 +14,11 @@ export function useWeeklyPlans(userId) {
     if (pl.error || cl.error) {
       const e = pl.error || cl.error;
       console.error('[useWeeklyPlans] fetchAll:', e);
-      setError(`No se pudo cargar el presupuesto semanal: ${e.message}`);
-    } else {
-      setPlans(pl.data);
-      setClosures(cl.data);
+      return `No se pudo cargar el presupuesto semanal: ${e.message}`;
     }
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+    setPlans(pl.data);
+    setClosures(cl.data);
+  });
 
   // modo: 'esta' (parte hoy) o 'lunes' (parte el próximo lunes).
   const createPlan = useCallback(

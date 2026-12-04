@@ -4,12 +4,15 @@ import { Button } from '../ui/Button';
 import { alertar } from '../../utils/dialogs';
 import { hoyISO } from '../../utils/dates';
 import { construirHojas, descargarExcel } from '../../utils/exportData';
+import { ThemeToggle } from '../layout/ThemeToggle';
+import { PaletteSwitcher } from '../layout/PaletteSwitcher';
 import { NotificationsSection } from './NotificationsSection';
 import { PinSection } from './PinSection';
 import { PrivacySection } from './PrivacySection';
+import './SettingsModal.css';
 
 // Ajustes: bloqueo con PIN, respaldo de datos en Excel y notificaciones.
-export function SettingsModal({ open, onClose, userId, datos }) {
+export function SettingsModal({ open, onClose, userId, datos, onShowHelp }) {
   const [exportando, setExportando] = useState(false);
 
   const exportar = async () => {
@@ -28,9 +31,29 @@ export function SettingsModal({ open, onClose, userId, datos }) {
 
   return (
     <Modal open={open} onClose={onClose} title="Ajustes">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="settings-modal">
+        <section className="settings-modal__seccion">
+          <strong>Apariencia</strong>
+          <div className="settings-modal__fila">
+            <span>Tema claro / oscuro</span>
+            <ThemeToggle />
+          </div>
+          <PaletteSwitcher />
+          {onShowHelp && (
+            <Button
+              type="button"
+              fullWidth
+              onClick={() => {
+                onClose();
+                onShowHelp();
+              }}
+            >
+              Ver tutorial
+            </Button>
+          )}
+        </section>
         <PinSection userId={userId} />
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <section className="settings-modal__seccion">
           <strong>Respaldo de tus datos</strong>
           <p className="dashboard__empty">
             Descarga un Excel con todo: gastos, ingresos, aportes, movimientos, metas, deudas, recurrentes y presupuestos

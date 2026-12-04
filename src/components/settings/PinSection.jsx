@@ -78,7 +78,7 @@ export function PinSection({ userId }) {
   };
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <section className="stack">
       <strong>Bloqueo con PIN</strong>
       {modo === null ? (
         <>
@@ -88,7 +88,7 @@ export function PinSection({ userId }) {
               : 'Pon un PIN de 4 números para que nadie pueda ver tus finanzas si toma tu celular. Se guarda solo en este dispositivo.'}
           </p>
           {activo ? (
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="fila">
               <Button type="button" variant="primary" fullWidth onClick={() => setModo('cambiar')}>
                 Cambiar PIN
               </Button>
@@ -103,7 +103,7 @@ export function PinSection({ userId }) {
           )}
         </>
       ) : (
-        <form onSubmit={guardar} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <form onSubmit={guardar} className="stack stack--10">
           {modo !== 'activar' && (
             <Input
               id="pin-actual"
@@ -136,7 +136,7 @@ export function PinSection({ userId }) {
               {error}
             </span>
           )}
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="fila">
             <Button type="button" variant="ghost" fullWidth onClick={cerrar} disabled={guardando}>
               Cancelar
             </Button>

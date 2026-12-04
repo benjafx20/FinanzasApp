@@ -43,9 +43,9 @@ export function GoalDetailModal({ goal, contributions, categories, allCategories
         ) : lista.length === 0 ? (
           <p className="dashboard__empty">Todavía no hay aportes en esta meta.</p>
         ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <ul className="sin-lista stack">
             {lista.map((c) => (
-              <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+              <li key={c.id} className="fila fila--centro texto-13">
                 <span style={{ flex: 1, minWidth: 0 }}>
                   {c.fecha.split('-').reverse().join('-')} ·{' '}
                   {c.source_category_id

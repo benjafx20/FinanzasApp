@@ -29,11 +29,14 @@ export function ToastHost() {
   return (
     <div
       role="status"
+      className="toast-vidrio"
       style={{
         position: 'fixed',
         left: 12,
         right: 12,
-        bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+        maxWidth: 'var(--max-width)',
+        margin: '0 auto',
+        bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))',
         zIndex: 300,
         display: 'flex',
         alignItems: 'center',
@@ -41,10 +44,8 @@ export function ToastHost() {
         gap: 12,
         padding: '12px 14px',
         borderRadius: 'var(--radius-md)',
-        background: 'var(--color-ink)',
-        color: 'var(--color-surface)',
         fontSize: 14,
-        boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
+        lineHeight: 1.35,
       }}
     >
       <span>{toast.mensaje}</span>
@@ -53,7 +54,7 @@ export function ToastHost() {
           type="button"
           onClick={accionar}
           disabled={ocupado}
-          style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 700, textTransform: 'uppercase', fontSize: 13 }}
+          className="toast-accion"
         >
           {ocupado ? '…' : toast.accion}
         </button>

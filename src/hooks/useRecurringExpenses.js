@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { supabase } from '../lib/supabaseClient';
 
 // La generación automática de gastos recurrentes ya NO ocurre acá en el
@@ -7,35 +8,14 @@ import { supabase } from '../lib/supabaseClient';
 // y supabase/cron.sql). Este hook solo maneja el CRUD de las plantillas.
 export function useRecurringExpenses(userId) {
   const [recurring, setRecurring] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchRecurring = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchRecurring } = useCargaDatos(userId, async () => {
     const { data, error: fetchError } = await supabase
       .from('recurring_expenses')
       .select('*, categories(id, nombre, icono, color)')
       .order('dia_mes');
-
-    if (fetchError) {
-      setError('No se pudieron cargar los gastos recurrentes.');
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
-    }
+    if (fetchError) return 'No se pudieron cargar los gastos recurrentes.';
     setRecurring(data);
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchRecurring();
-  }, [fetchRecurring]);
+  });
 
   const addRecurring = useCallback(async ({ categoryId, nombre, monto, diaMes }) => {
     if (!userId) throw new Error('Debes iniciar sesión.');

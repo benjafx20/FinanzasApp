@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentMonthKey, getCurrentWeekKey } from '../utils/dateHelpers';
 
@@ -7,32 +8,11 @@ import { getCurrentMonthKey, getCurrentWeekKey } from '../utils/dateHelpers';
 // categoría puede mostrar su meta mensual y su semanal a la vez.
 export function useBudgets(userId) {
   const [budgets, setBudgets] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchBudgets = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchBudgets } = useCargaDatos(userId, async () => {
     const { data, error: fetchError } = await supabase.from('budgets').select('*');
-
-    if (fetchError) {
-      setError('No se pudieron cargar las metas de gasto.');
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
-    }
+    if (fetchError) return 'No se pudieron cargar las metas de gasto.';
     setBudgets(data);
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchBudgets();
-  }, [fetchBudgets]);
+  });
 
   const upsertBudget = useCallback(async ({ categoryId, periodo, montoLimite }) => {
     if (!userId) throw new Error('Debes iniciar sesión.');

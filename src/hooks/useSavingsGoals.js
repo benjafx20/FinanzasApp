@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { fetchAllPages } from '../lib/fetchAll';
 import { hoyISO } from '../utils/dates';
 import { supabase, withSessionRetry } from '../lib/supabaseClient';
@@ -14,40 +15,18 @@ import {
 export function useSavingsGoals(userId) {
   const [goals, setGoals] = useState([]);
   const [contributions, setContributions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchAll = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
-
+  const { loading, error, recargar: fetchAll } = useCargaDatos(userId, async () => {
     const [goalsRes, contribRes] = await Promise.all([
       supabase.from('savings_goals').select('*').order('created_at', { ascending: false }),
       fetchAllPages(() =>
         supabase.from('savings_contributions').select('*').order('created_at', { ascending: false }).order('id')
       ),
     ]);
-
-    if (goalsRes.error || contribRes.error) {
-      setError('No se pudieron cargar las metas de ahorro.');
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
-    }
+    if (goalsRes.error || contribRes.error) return 'No se pudieron cargar las metas de ahorro.';
     setGoals(goalsRes.data);
     // Aportes a metas hechos sin conexión que aún no suben: se muestran y cuentan en el ahorro.
     setContributions(mezclarConPendientes(userId, 'contribution', contribRes.data));
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+  });
 
   const addGoal = useCallback(async ({ nombre, montoObjetivo, fechaObjetivo }) => {
     if (!userId) throw new Error('Debes iniciar sesión.');

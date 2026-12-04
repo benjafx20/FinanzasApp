@@ -4,10 +4,12 @@ import { RecurringExpenseRow } from '../../components/expenses/RecurringExpenseR
 import { ordenar } from '../../utils/ordenar';
 import { useMemo } from 'react';
 import { useOrdenGuardado } from '../../hooks/useOrdenGuardado';
+import { SkeletonLista } from '../../components/ui/Skeleton';
 import { useDashboard } from './DashboardContext';
 
 export function SeccionAhorro() {
   const {
+    cargandoAhorro,
     goals,
     goalsError,
     handleCloseGoal,
@@ -54,7 +56,9 @@ export function SeccionAhorro() {
           <button className="dashboard__add-link" onClick={() => setShowGoalModal(true)}>+ Nueva</button>
         </div>
         {goalsError && <p className="dashboard__error">{goalsError}</p>}
-        {goals.length === 0 ? (
+        {cargandoAhorro ? (
+          <SkeletonLista filas={2} />
+        ) : goals.length === 0 ? (
           <p className="dashboard__empty">Sin metas todavía. Crea una para empezar a ahorrar.</p>
         ) : (
           <>
@@ -89,7 +93,9 @@ export function SeccionAhorro() {
           <button className="dashboard__add-link" onClick={() => setShowRecurringModal(true)}>+ Nuevo</button>
         </div>
         {recurringError && <p className="dashboard__error">{recurringError}</p>}
-        {recurring.length === 0 ? (
+        {cargandoAhorro ? (
+          <SkeletonLista filas={2} />
+        ) : recurring.length === 0 ? (
           <p className="dashboard__empty">Sin gastos recurrentes. Agrega arriendo, suscripciones, etc.</p>
         ) : (
           <>

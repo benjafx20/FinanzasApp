@@ -1,7 +1,7 @@
 // Texto de la política de privacidad que se muestra en Ajustes.
 export function PoliticaPrivacidad() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
+    <div className="stack stack--12 texto-14">
       <p>Última actualización: noviembre de 2026. Esta política explica qué datos guarda la app Mis Finanzas y para qué.</p>
       <section>
         <strong>Qué datos guardamos</strong>

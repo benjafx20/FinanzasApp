@@ -22,7 +22,7 @@
   height: 20px;
   border-radius: 50%;
   background: var(--color-surface);
-  color: var(--color-primary-dark);
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -32,5 +32,5 @@
 
 .theme-toggle[aria-checked="true"] .theme-toggle__thumb {
   transform: translateX(18px);
-  color: var(--color-primary-dark);
+  color: var(--color-primary);
 }

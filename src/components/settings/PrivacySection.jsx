@@ -36,7 +36,7 @@ export function PrivacySection({ userId }) {
   };
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <section className="stack">
       <strong>Privacidad</strong>
       <p className="dashboard__empty">
         Tus datos son solo tuyos. Puedes leer la política, retirar el permiso para usar IA o eliminar tu cuenta con todo lo que guardaste.

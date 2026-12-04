@@ -12,7 +12,7 @@
   gap: 6px;
   width: 100%;
   background: var(--color-primary-soft);
-  color: var(--color-primary-dark);
+  color: var(--color-ink);
   border: 1.5px dashed var(--color-primary);
   border-radius: var(--radius-sm);
   padding: 10px;
@@ -100,7 +100,7 @@
 
 .manage-categories__actions button:hover:not(:disabled) {
   background: var(--color-primary-soft);
-  color: var(--color-primary-dark);
+  color: var(--color-ink);
 }
 
 .manage-categories__actions button:disabled {

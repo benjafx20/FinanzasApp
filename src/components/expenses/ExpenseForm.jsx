@@ -175,7 +175,7 @@ export function ExpenseForm({ categories, expenses, expense, defaultCategoryId, 
             className="expense-form__scan-input"
             onChange={handleFileSelected}
           />
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="fila">
             <button
               type="button"
               className="expense-form__scan-btn"

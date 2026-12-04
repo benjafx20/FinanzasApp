@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { calcularAjusteReparto } from '../utils/incomeAdjust';
 import { alertar } from '../utils/dialogs';
+import { avisarOk, mensajes } from '../utils/avisos';
 
 // Editar un ingreso: si cambia el monto y el ingreso ya estaba repartido en
 // categorías, el reparto se ajusta en la misma proporción, pero antes se pide
@@ -25,6 +26,7 @@ export function useIncomeAdjustment({
     const aportes = fundings.filter((f) => f.income_id === ingreso.id);
     if (aportes.length === 0 || montoNuevo === montoViejo) {
       await updateIncome(ingreso.id, values);
+      avisarOk(mensajes.ingresoActualizado({ monto: montoNuevo }));
       return;
     }
     const { cambios, advertencias } = calcularAjusteReparto({
@@ -45,6 +47,7 @@ export function useIncomeAdjustment({
       for (const c of cambios) {
         await updateFunding(c.funding.id, { monto: c.nuevo });
       }
+      avisarOk(mensajes.ingresoActualizado({ monto: values.monto }));
       setIncomeAjuste(null);
     } catch (err) {
       // Si algo falló a medias, se vuelve el ingreso a como estaba y se recarga.

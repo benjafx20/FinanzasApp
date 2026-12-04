@@ -1,0 +1,18 @@
+.settings-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-modal__seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-modal__fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}

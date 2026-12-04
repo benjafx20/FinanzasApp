@@ -12,6 +12,7 @@ import { RecurringExpenseForm } from '../../components/expenses/RecurringExpense
 import { WeeklyPlanForm } from '../../components/budgets/WeeklyPlanForm';
 import { alertar } from '../../utils/dialogs';
 import { descartados, pendientes } from '../../utils/inventory';
+import { avisarOk, mensajes } from '../../utils/avisos';
 import { useDashboard } from './DashboardContext';
 
 export function ModalesDeDetalle() {
@@ -229,7 +230,10 @@ export function ModalesDeDetalle() {
           setViewingCategory(null);
         }}
         onMarcarEquipo={(nombre, estado) =>
-          inventoryStatus.setEstado(viewingCategory.id, nombre, estado).catch((err) => alertar(err.message))
+          inventoryStatus
+            .setEstado(viewingCategory.id, nombre, estado)
+            .then(() => avisarOk(mensajes.equipo({ nombre, estado })))
+            .catch((err) => alertar(err.message))
         }
         onToggleInventario={(valor) => categoriesHook.setInventario(viewingCategory.id, valor).catch((err) => alertar(err.message))}
         onEditarPresupuesto={(plan) => {
@@ -267,7 +271,7 @@ export function ModalesDeDetalle() {
     {editingCategoryDirect && (
       <CategoryForm
         category={editingCategoryDirect}
-        onSubmit={(values) => categoriesHook.updateCategory(editingCategoryDirect.id, values)}
+        onSubmit={(values) => categoryManagement.updateCategory(editingCategoryDirect.id, values)}
         onDone={() => setEditingCategoryDirect(null)}
       />
     )}

@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { fetchAllPages } from '../lib/fetchAll';
 import { renombrarEtiqueta } from '../utils/etiquetas';
 import { supabase, withSessionRetry } from '../lib/supabaseClient';
@@ -15,38 +16,19 @@ import {
 
 export function useCategoryFundings(userId) {
   const [fundings, setFundings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchFundings = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchFundings } = useCargaDatos(userId, async () => {
     const { data, error: fetchError } = await withSessionRetry(() =>
       fetchAllPages(() =>
         supabase.from('category_fundings').select('*').order('created_at', { ascending: false }).order('id')
       )
     );
-
     if (fetchError) {
       console.error('[useCategoryFundings] fetchFundings:', fetchError);
-      setError(`No se pudieron cargar los aportes a categorías: ${fetchError.message}`);
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
+      return `No se pudieron cargar los aportes a categorías: ${fetchError.message}`;
     }
     // Aportes hechos sin conexión que aún no suben: se muestran y cuentan en el saldo.
     setFundings(mezclarConPendientes(userId, 'funding', data));
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchFundings();
-  }, [fetchFundings]);
+  });
 
   // Aporte manual directo a una categoría (ej: vendiste algo y le sumas esa plata).
   // `incomeId` (opcional): si este aporte viene de un ingreso creado junto con él

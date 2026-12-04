@@ -1,0 +1,13 @@
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.stack--6 { gap: 6px; }
+.stack--10 { gap: 10px; }
+.stack--12 { gap: 12px; }
+.fila { display: flex; gap: 8px; }
+.fila--4 { gap: 4px; }
+.fila--centro { align-items: center; }
+.pre-linea { white-space: pre-line; margin: 0; }
+.sin-lista { list-style: none; margin: 0; padding: 0; }
+.texto-13 { font-size: 13px; }
+.texto-14 { font-size: 14px; line-height: 1.5; }
+.imagen-boleta { width: 100%; border-radius: 8px; }
+.toast-accion { background: none; border: none; color: inherit; font-weight: 700; text-transform: uppercase; font-size: 13px; }

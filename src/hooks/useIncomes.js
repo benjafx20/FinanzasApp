@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { fetchAllPages } from '../lib/fetchAll';
 import { supabase, withSessionRetry } from '../lib/supabaseClient';
 import { hoyISO } from '../utils/dates';
@@ -6,20 +7,11 @@ import { nuevoId, mezclarConPendientes, estaPendiente, insertarOEncolar, MENSAJE
 
 export function useIncomes(userId) {
   const [incomes, setIncomes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchIncomes = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchIncomes } = useCargaDatos(userId, async () => {
     const { data, error: fetchError } = await withSessionRetry(() =>
       // Mismo desempate que en useExpenses: `fecha` no tiene hora, así que se
       // ordena también por `created_at` para que el orden dentro de un mismo
-      // día sea estable y no dependa de detalles como si tiene nota o no.
+      // día sea estable.
       fetchAllPages(() =>
         supabase
           .from('incomes')
@@ -29,23 +21,13 @@ export function useIncomes(userId) {
           .order('id')
       )
     );
-
     if (fetchError) {
       console.error('[useIncomes] fetchIncomes:', fetchError);
-      setError(`No se pudieron cargar los ingresos: ${fetchError.message}`);
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
+      return `No se pudieron cargar los ingresos: ${fetchError.message}`;
     }
     // Lo registrado sin conexión que aún no sube se muestra igual, marcado como pendiente.
     setIncomes(mezclarConPendientes(userId, 'income', data));
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchIncomes();
-  }, [fetchIncomes]);
+  });
 
   const addIncome = useCallback(async ({ monto, fecha, nota }) => {
     if (!userId) throw new Error('Debes iniciar sesión.');

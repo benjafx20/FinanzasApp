@@ -2,13 +2,16 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useInventoryStatus } from '../hooks/useInventoryStatus';
 import { useTotalesYSaldos } from '../hooks/useTotalesYSaldos';
 import { useInventarioEquipos } from '../hooks/useInventarioEquipos';
-import { planearAjusteAhorro } from '../utils/goalAdjust';
-import { calcularFaltante, opcionesParaCubrir } from '../utils/shortfall';
-import { formatCurrency } from '../utils/formatCurrency';
+import { useAccionesConAviso } from '../hooks/useAccionesConAviso';
+import { useAsegurarSaldo } from '../hooks/useAsegurarSaldo';
+import { useAccionesGastos } from '../hooks/useAccionesGastos';
+import { useAccionesMetas } from '../hooks/useAccionesMetas';
+import { useAccionesPresupuesto } from '../hooks/useAccionesPresupuesto';
+import { useAccionesDeudas } from '../hooks/useAccionesDeudas';
+import { useAccionesDinero } from '../hooks/useAccionesDinero';
+import { mensajes, avisarOk } from '../utils/avisos';
 import { useMerchantHabits } from '../hooks/useMerchantHabits';
-import { alertar, confirmar, cubrirFaltante, pedirTexto } from '../utils/dialogs';
-import { mostrarToast } from '../utils/toasts';
-import { restaurarFilas } from '../lib/undoRestore';
+import { confirmar } from '../utils/dialogs';
 import { useAuth } from '../hooks/useAuth';
 import { useCategories } from '../hooks/useCategories';
 import { useExpenses } from '../hooks/useExpenses';
@@ -31,7 +34,6 @@ import { usePendingSync } from '../hooks/usePendingSync';
 import { PendingSyncBanner } from '../components/layout/PendingSyncBanner';
 import { OfflineBanner } from '../components/layout/OfflineBanner';
 import { getClosedMonths, resumenAutomaticoPendiente } from '../utils/monthlySummary';
-import { evaluarBorradoCategoria } from '../utils/categoryDeletion';
 import { buildFinancialContext } from '../utils/buildFinancialContext';
 import { getCurrentMonthKey } from '../utils/dateHelpers';
 import { DashboardProvider } from './dashboard/DashboardContext';
@@ -102,6 +104,7 @@ export function Dashboard() {
 
   const {
     expenses,
+    loading: expensesLoading,
     addExpense,
     updateExpense,
     deleteExpense,
@@ -111,16 +114,17 @@ export function Dashboard() {
   } = useExpenses(user?.id);
   const {
     transfers,
-    addTransfer,
-    updateTransfer,
+    addTransfer: addTransferBase,
+    updateTransfer: updateTransferBase,
     deleteTransfer,
     refetch: refetchTransfers,
   } = useBudgetTransfers(user?.id);
   const {
     fundings,
-    addManualFunding,
-    addIncomeFundings,
-    updateFunding,
+    loading: fundingsLoading,
+    addManualFunding: addManualFundingBase,
+    addIncomeFundings: addIncomeFundingsBase,
+    updateFunding: updateFundingBase,
     deleteFunding,
     deleteFundingsByIncome,
     renameEtiqueta: renameEtiquetaAportes,
@@ -128,13 +132,14 @@ export function Dashboard() {
   } = useCategoryFundings(user?.id);
   const {
     goals,
+    loading: goalsLoading,
     contributions: savingsContributions,
     error: goalsError,
-    addGoal,
+    addGoal: addGoalBase,
     updateGoal,
     deleteGoal,
-    setGoalCompleted,
-    addContribution,
+    setGoalCompleted: setGoalCompletedBase,
+    addContribution: addContributionBase,
     updateContribution,
     deleteContribution,
     totalByGoal,
@@ -142,15 +147,17 @@ export function Dashboard() {
   } = useSavingsGoals(user?.id);
   const {
     debts,
+    loading: debtsLoading,
     error: debtsError,
-    addDebt,
-    updateDebt,
-    markAsPaid: markDebtAsPaid,
+    addDebt: addDebtBase,
+    updateDebt: updateDebtBase,
+    markAsPaid: markDebtAsPaidBase,
     deleteDebt,
     refetch: refetchDebts,
   } = useDebts(user?.id);
   const {
     incomes,
+    loading: incomesLoading,
     addIncome,
     updateIncome,
     deleteIncome,
@@ -158,9 +165,10 @@ export function Dashboard() {
   } = useIncomes(user?.id);
   const {
     recurring,
+    loading: recurringLoading,
     error: recurringError,
-    addRecurring,
-    updateRecurring,
+    addRecurring: addRecurringBase,
+    updateRecurring: updateRecurringBase,
     toggleActivo,
     deleteRecurring,
     refetch: refetchRecurring,
@@ -170,7 +178,7 @@ export function Dashboard() {
     closures: weeklyClosures,
     createPlan: createWeeklyPlan,
     updatePlan: updateWeeklyPlan,
-    stopPlan: stopWeeklyPlan,
+    stopPlan: stopWeeklyPlanBase,
     refetch: refetchWeeklyPlans,
   } = useWeeklyPlans(user?.id);
   const { show: showOnboarding, finish: finishOnboarding, replay: replayOnboarding } = useOnboarding(user?.id);
@@ -206,6 +214,50 @@ export function Dashboard() {
     saldoPorCategoria,
     balanceTotal,
   } = useTotalesYSaldos({ expenses, debts, allCategories, fundings, transfers, savingsContributions, monthKey });
+
+  const {
+    addTransfer,
+    updateTransfer,
+    updateFunding,
+    addIncomeFundings,
+    addManualFunding,
+    addGoal,
+    setGoalCompleted,
+    addContribution,
+    addDebt,
+    updateDebt,
+    markDebtAsPaid,
+    addRecurring,
+    updateRecurring,
+    stopWeeklyPlan,
+  } = useAccionesConAviso({
+    base: {
+      addTransfer: addTransferBase,
+      updateTransfer: updateTransferBase,
+      updateFunding: updateFundingBase,
+      addIncomeFundings: addIncomeFundingsBase,
+      addManualFunding: addManualFundingBase,
+      addGoal: addGoalBase,
+      setGoalCompleted: setGoalCompletedBase,
+      addContribution: addContributionBase,
+      addDebt: addDebtBase,
+      updateDebt: updateDebtBase,
+      markDebtAsPaid: markDebtAsPaidBase,
+      addRecurring: addRecurringBase,
+      updateRecurring: updateRecurringBase,
+      stopWeeklyPlan: stopWeeklyPlanBase,
+    },
+    allCategories,
+    saldoPorCategoria,
+    goals,
+    debts,
+    weeklyPlans,
+  });
+
+  const cargandoInicio = categoriesHook.loading || expensesLoading || fundingsLoading || incomesLoading;
+  const cargandoAhorro = goalsLoading || recurringLoading;
+  const cargandoPrestamos = debtsLoading;
+  const cargandoGastos = expensesLoading;
 
   const financialContext = useMemo(
     () => buildFinancialContext({
@@ -283,7 +335,7 @@ export function Dashboard() {
     allCategories,
     saldoPorCategoria,
     updateIncome,
-    updateFunding,
+    updateFunding: updateFundingBase,
     refetchFundings,
   });
 
@@ -294,8 +346,16 @@ export function Dashboard() {
 
   const categoryManagement = {
     allCategories,
-    addCategory: categoriesHook.addCategory,
-    updateCategory: categoriesHook.updateCategory,
+    addCategory: async (valores) => {
+      const r = await categoriesHook.addCategory(valores);
+      avisarOk(mensajes.categoriaCreada({ nombre: valores.nombre }));
+      return r;
+    },
+    updateCategory: async (id, valores) => {
+      const r = await categoriesHook.updateCategory(id, valores);
+      avisarOk(mensajes.categoriaActualizada({ nombre: valores.nombre ?? allCategories.find((c) => c.id === id)?.nombre ?? 'la categoría' }));
+      return r;
+    },
     moveCategory: categoriesHook.moveCategory,
     setHidden: categoriesHook.setHidden,
     // Además de lo que usa, devuelve el saldo: con plata adentro no se puede eliminar.
@@ -303,348 +363,87 @@ export function Dashboard() {
       ...(await categoriesHook.checkCategoryUsage(categoryId)),
       saldo: saldoPorCategoria[categoryId] || 0,
     }),
-    deleteCategory: categoriesHook.deleteCategory,
+    deleteCategory: async (id) => {
+      const nombre = allCategories.find((c) => c.id === id)?.nombre ?? 'la categoría';
+      const r = await categoriesHook.deleteCategory(id);
+      avisarOk(mensajes.categoriaEliminada({ nombre }));
+      return r;
+    },
   };
 
-  // Borrar algo avisa abajo con "Deshacer" unos segundos: vuelve a insertar las filas
-  // tal como estaban. Por eso ya no se pregunta antes de borrar.
-  const avisarBorrado = (mensaje, restaurar) =>
-    mostrarToast({
-      mensaje,
-      accion: 'Deshacer',
-      alAccionar: async () => {
-        try {
-          await restaurar();
-        } catch (err) {
-          alertar(err.message);
-        }
-      },
-    });
+  const { asegurarSaldo } = useAsegurarSaldo({
+    addTransfer,
+    allCategories,
+    categories,
+    saldoPorCategoria,
+  });
 
-  const handleDelete = async (id) => {
-    const gasto = expenses.find((e) => e.id === id);
-    try {
-      await deleteExpense(id);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    // Un gasto guardado sin conexión (aún no subido) no se puede restaurar.
-    if (gasto && !String(id).startsWith('pending-')) {
-      avisarBorrado('Gasto eliminado', async () => {
-        await restaurarFilas('expenses', [gasto]);
-        await refetchExpenses();
-      });
-    }
-  };
+  const { handleDelete, handleAddExpense, handleUpdateExpense, handleRenameGroup } = useAccionesGastos({
+    addExpense,
+    allCategories,
+    asegurarSaldo,
+    deleteExpense,
+    editingExpense,
+    etiquetasConocidas,
+    expenses,
+    habits,
+    inventoryStatus,
+    refetchExpenses,
+    renameEtiquetaAportes,
+    renameEtiquetaGastos,
+    saldoPorCategoria,
+    updateExpense,
+  });
 
+  const { handleDeleteGoal, handleDeleteContribution, handleEditGoal, handleCloseGoal, handleReopenGoal } = useAccionesMetas({
+    addContributionBase,
+    asegurarSaldo,
+    deleteContribution,
+    deleteGoal,
+    goals,
+    refetchGoals,
+    savingsContributions,
+    setClosingGoal,
+    setGoalCompleted,
+    updateContribution,
+    updateGoal,
+  });
 
-  const handleDeleteGoal = async (id) => {
-    const meta = goals.find((g) => g.id === id);
-    const aportes = savingsContributions.filter((c) => c.goal_id === id);
-    try {
-      await deleteGoal(id);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    if (meta) {
-      avisarBorrado('Meta eliminada: la plata ahorrada volvió a sus categorías', async () => {
-        await restaurarFilas('savings_goals', [meta]);
-        await restaurarFilas('savings_contributions', aportes);
-        await refetchGoals();
-      });
-    }
-  };
+  const { handleCreateWeeklyPlan, handleUpdateWeeklyPlan } = useAccionesPresupuesto({
+    allCategories,
+    asegurarSaldo,
+    createWeeklyPlan,
+    editingPlan,
+    updateWeeklyPlan,
+  });
 
-  // Deshacer un aporte a una meta: la plata vuelve a la categoría de donde salió.
-  const handleDeleteContribution = async (id) => {
-    const aporte = savingsContributions.find((c) => c.id === id);
-    await deleteContribution(id);
-    if (aporte) {
-      avisarBorrado('Aporte deshecho', async () => {
-        await restaurarFilas('savings_contributions', [aporte]);
-        await refetchGoals();
-      });
-    }
-  };
+  const { handleMarkDebtPaid, handleDeleteDebt, handleDeleteRecurring } = useAccionesDeudas({
+    deleteDebt,
+    deleteRecurring,
+    recurring,
+    refetchDebts,
+    refetchRecurring,
+    setPayingDebt,
+  });
 
-  // Cerrar una meta: la plata ahorrada se da por usada (sigue descontada de las
-  // categorías de donde salió). Reabrirla permite eliminarla y recuperar la plata.
-  // Editar una meta: nombre, objetivo y fecha, y también cuánto llevas ahorrado. Cambiar
-  // lo ahorrado agrega un aporte (si sube) o deshace los más recientes (si baja).
-  const handleEditGoal = async (goal, valores) => {
-    const { ahorradoNuevo, origenAhorro, ...datos } = valores;
-    const aportes = savingsContributions.filter((c) => c.goal_id === goal.id);
-    const plan = ahorradoNuevo === undefined ? { diff: 0, operaciones: [] } : planearAjusteAhorro({ aportes, nuevoTotal: ahorradoNuevo });
-
-    if (plan.diff < 0) {
-      const seguir = await confirmar(
-        `Vas a bajar lo ahorrado en "${goal.nombre}" en ${formatCurrency(-plan.diff)}. Se deshacen los aportes más recientes y esa plata vuelve a las categorías de donde salió. ¿Continuar?`,
-        { titulo: 'Bajar lo ahorrado' }
-      );
-      if (!seguir) throw new Error('');
-    }
-    if (plan.diff > 0 && origenAhorro) {
-      await asegurarSaldo({ categoryId: origenAhorro, monto: plan.diff, motivo: `ahorro de "${goal.nombre}"` });
-    }
-
-    await updateGoal(goal.id, datos);
-    for (const op of plan.operaciones) {
-      if (op.tipo === 'agregar') await addContribution(goal.id, op.monto, origenAhorro);
-      else if (op.tipo === 'borrar') await deleteContribution(op.id);
-      else {
-        const original = aportes.find((a) => a.id === op.id);
-        await updateContribution(op.id, { monto: op.monto, sourceCategoryId: original?.source_category_id });
-      }
-    }
-  };
-
-  const handleCloseGoal = (goal) => setClosingGoal(goal);
-
-  const handleReopenGoal = async (goal) => {
-    if (goal.used_for && !(await confirmar(`Al reabrir "${goal.nombre}" se borra lo que anotaste de en qué se gastó. ¿Continuar?`))) return;
-    try {
-      await setGoalCompleted(goal.id, false);
-    } catch (err) {
-      alertar(err.message);
-    }
-  };
-
-  // Si una categoría no tiene plata suficiente para lo que vas a hacer, avisa y deja
-  // elegir de qué otra categoría sacar lo que falta. Eso se registra como un
-  // movimiento de plata (queda en el historial). Cancelar corta la operación sin
-  // mostrar error. `mensaje` puede ser una función ({ saldo, faltante }) => texto.
-  const asegurarSaldo = async ({ categoryId, monto, saldoExtra = 0, motivo, mensaje }) => {
-    const saldo = (saldoPorCategoria[categoryId] || 0) + saldoExtra;
-    const faltante = calcularFaltante({ saldo, monto: Number(monto) });
-    if (faltante <= 0) return;
-    const categoria = allCategories.find((c) => c.id === categoryId);
-    const decision = await cubrirFaltante({
-      mensaje: mensaje
-        ? mensaje({ saldo, faltante })
-        : `${categoria?.nombre ?? 'La categoría'} tiene ${formatCurrency(saldo)} y vas a usar ${formatCurrency(Number(monto))}: te faltan ${formatCurrency(faltante)}.`,
-      faltante,
-      opciones: opcionesParaCubrir({ categorias: categories, saldoPorCategoria, excluirId: categoryId, faltante }),
-    });
-    if (!decision) throw new Error('');
-    if (decision.accion === 'mover') {
-      await addTransfer({
-        fromCategoryId: decision.fromCategoryId,
-        toCategoryId: categoryId,
-        monto: faltante,
-        nota: `Para cubrir: ${motivo}`,
-      });
-    }
-  };
-
-  // Cambia el nombre de un grupo (ej. de un celular) en TODOS sus gastos y aportes de
-  // la categoría. Si ya existe otro grupo con ese nombre, se juntan. Devuelve el
-  // nombre nuevo, o null si se canceló o falló.
-  const handleRenameGroup = async (categoryId, nombreActual) => {
-    const entrada = await pedirTexto({
-      titulo: 'Cambiar nombre del grupo',
-      mensaje: `Nuevo nombre para "${nombreActual}". Se cambia en todos sus gastos e ingresos.`,
-      valorInicial: nombreActual,
-    });
-    const nuevo = entrada?.trim();
-    if (!nuevo || nuevo === nombreActual) return null;
-
-    const yaExiste = etiquetasConocidas(categoryId).includes(nuevo);
-    if (yaExiste && !(await confirmar(`Ya existe un grupo llamado "${nuevo}". Si sigues, los dos se juntan en uno solo. ¿Continuar?`))) {
-      return null;
-    }
-    try {
-      await renameEtiquetaGastos(categoryId, nombreActual, nuevo);
-      try {
-        await renameEtiquetaAportes(categoryId, nombreActual, nuevo);
-      } catch (err) {
-        await renameEtiquetaGastos(categoryId, nuevo, nombreActual); // deja todo como estaba
-        throw err;
-      }
-      await inventoryStatus.renombrar(categoryId, nombreActual, nuevo).catch(() => {});
-      return nuevo;
-    } catch (err) {
-      await alertar(err.message);
-      return null;
-    }
-  };
-
-  // Guardar un gasto también le enseña a la app qué categoría usas con ese comercio
-  // (la nota). Aprender nunca debe impedir que el gasto se guarde.
-  const handleAddExpense = async (values) => {
-    const origenId = values.fundingCategoryId || values.categoryId;
-    if (origenId) await asegurarSaldo({ categoryId: origenId, monto: values.monto, motivo: values.nota || 'un gasto' });
-    const creado = await addExpense(values);
-    habits.learn(values.nota, values.categoryId);
-    return creado;
-  };
-
-  const handleUpdateExpense = async (values) => {
-    const origenId = values.fundingCategoryId || values.categoryId;
-    const origenAntes = editingExpense.funding_category_id || editingExpense.category_id;
-    if (origenId) {
-      await asegurarSaldo({
-        categoryId: origenId,
-        monto: values.monto,
-        // Al editar, lo que este mismo gasto ya sacaba de esa categoría vuelve a estar disponible.
-        saldoExtra: origenAntes === origenId ? Number(editingExpense.monto) : 0,
-        motivo: values.nota || 'un gasto',
-      });
-    }
-    const actualizado = await updateExpense(editingExpense.id, values);
-    habits.learn(values.nota, values.categoryId);
-    return actualizado;
-  };
-
-  // Presupuesto semanal: lo que te toca esta semana debe estar en la categoría.
-  const mensajePresupuesto = (categoryId, monto) => ({ saldo, faltante }) => {
-    const nombre = allCategories.find((c) => c.id === categoryId)?.nombre ?? 'la categoría';
-    return `Para tener ${formatCurrency(Number(monto))} esta semana en ${nombre}, pero tiene ${formatCurrency(saldo)}: te faltan ${formatCurrency(faltante)}.`;
-  };
-  const handleCreateWeeklyPlan = async (valores) => {
-    await asegurarSaldo({
-      categoryId: valores.categoryId,
-      monto: valores.monto,
-      motivo: 'presupuesto semanal',
-      mensaje: mensajePresupuesto(valores.categoryId, valores.monto),
-    });
-    return createWeeklyPlan(valores);
-  };
-  const handleUpdateWeeklyPlan = async (valores) => {
-    if (valores.monto > Number(editingPlan.plan.monto_semanal)) {
-      await asegurarSaldo({
-        categoryId: editingPlan.category.id,
-        monto: valores.monto,
-        motivo: 'presupuesto semanal',
-        mensaje: mensajePresupuesto(editingPlan.category.id, valores.monto),
-      });
-    }
-    return updateWeeklyPlan(editingPlan.plan.id, valores);
-  };
-
-  const handleMarkDebtPaid = (debt) => setPayingDebt(debt);
-
-  const handleDeleteDebt = async (debt) => {
-    try {
-      await deleteDebt(debt.id);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    avisarBorrado('Registro eliminado', async () => {
-      await restaurarFilas('debts', [debt]);
-      await refetchDebts();
-    });
-  };
-
-  const handleDeleteRecurring = async (id) => {
-    const fila = recurring.find((r) => r.id === id);
-    try {
-      await deleteRecurring(id);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    if (fila) {
-      avisarBorrado('Gasto recurrente eliminado', async () => {
-        await restaurarFilas('recurring_expenses', [fila]);
-        await refetchRecurring();
-      });
-    }
-  };
-
-  const handleUndoTransfer = async (id) => {
-    const movimiento = transfers.find((t) => t.id === id);
-    try {
-      await deleteTransfer(id);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    if (movimiento) {
-      avisarBorrado('Movimiento deshecho', async () => {
-        await restaurarFilas('budget_transfers', [movimiento]);
-        await refetchTransfers();
-      });
-    }
-  };
-
-  const handleUndoFunding = async (id) => {
-    const aporte = fundings.find((f) => f.id === id);
-    try {
-      await deleteFunding(id);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    if (aporte) {
-      avisarBorrado('Aporte eliminado', async () => {
-        await restaurarFilas('category_fundings', [aporte]);
-        await refetchFundings();
-      });
-    }
-  };
-
-  // Elimina el ingreso completo (no solo el aporte a esta categoría). Si el
-  // ingreso se repartió en varias categorías, primero borra todos esos
-  // aportes para que no quede plata "fantasma" en otra categoría antes de
-  // borrar el ingreso en sí.
-  const handleDeleteIncomeFromDetail = async (incomeId) => {
-    const ingreso = incomes.find((i) => i.id === incomeId);
-    const aportes = fundings.filter((f) => f.income_id === incomeId);
-    try {
-      // Primero todos los aportes del ingreso de una vez, y luego el ingreso.
-      await deleteFundingsByIncome(incomeId);
-      await deleteIncome(incomeId);
-    } catch (err) {
-      alertar(err.message);
-      return;
-    }
-    if (ingreso) {
-      avisarBorrado('Ingreso eliminado (también de las categorías en que se repartió)', async () => {
-        await restaurarFilas('incomes', [ingreso]);
-        await restaurarFilas('category_fundings', aportes);
-        await refetchIncomes();
-        await refetchFundings();
-      });
-    }
-  };
-
-  const handleDeleteCategoryFromDetail = async (cat) => {
-    if (!cat.user_id) {
-      alertar('Las categorías predefinidas no se pueden eliminar — puedes ocultarlas desde "Editar categorías".');
-      return;
-    }
-    const usage = await categoryManagement.checkCategoryUsage(cat.id);
-    const { bloquear, mensaje } = evaluarBorradoCategoria(cat, usage);
-    if (bloquear) {
-      await alertar(mensaje, 'No se puede eliminar');
-      return;
-    }
-    if (!(await confirmar(mensaje))) return;
-    try {
-      await categoriesHook.deleteCategory(cat.id);
-      setViewingCategory(null);
-    } catch (err) {
-      alertar(err.message);
-    }
-  };
-
-  // Registra el ingreso y, si se repartió entre categorías, crea los
-  // aportes correspondientes de una vez.
-  const handleAddIncome = async (values, repartoArray, etiqueta) => {
-    const nuevoIngreso = await addIncome(values);
-    if (repartoArray.length > 0) {
-      await addIncomeFundings(nuevoIngreso.id, repartoArray, etiqueta);
-    }
-    return nuevoIngreso;
-  };
-
-  // "+ Agregar plata" a una categoría es plata NUEVA (vendiste algo, etc.).
-  // No se crea un ingreso aparte para no duplicar datos entre dos tablas
-  // (el saldo real de la categoría ya suma este tipo de aporte).
-  const handleAddFunding = addManualFunding;
+  const { handleUndoTransfer, handleUndoFunding, handleDeleteIncomeFromDetail, handleDeleteCategoryFromDetail, handleAddIncome, handleAddFunding } = useAccionesDinero({
+    addIncome,
+    addIncomeFundingsBase,
+    addManualFunding,
+    categoriesHook,
+    categoryManagement,
+    deleteFunding,
+    deleteFundingsByIncome,
+    deleteIncome,
+    deleteTransfer,
+    fundings,
+    incomes,
+    refetchFundings,
+    refetchIncomes,
+    refetchTransfers,
+    setViewingCategory,
+    transfers,
+  });
 
   const closeNewRecordModal = useCallback(() => {
     setShowNewRecordModal(false);
@@ -653,6 +452,10 @@ export function Dashboard() {
   }, []);
 
   const valorDelContexto = {
+    cargandoAhorro,
+    cargandoGastos,
+    cargandoInicio,
+    cargandoPrestamos,
     addContribution,
     addDebt,
     addGoal,
@@ -780,6 +583,7 @@ export function Dashboard() {
     showRecurringModal,
     showSearchModal,
     showSettings,
+    replayOnboarding,
     sugerenciasDeGrupos,
     summaryModal,
     toggleActivo,
@@ -807,8 +611,8 @@ export function Dashboard() {
         totalMes={totalMes}
         totalSemana={totalSemana}
         balance={balanceTotal}
+        cargando={cargandoInicio}
         onSignOut={signOut}
-        onShowHelp={replayOnboarding}
         onShowSearch={() => setShowSearchModal(true)}
         onShowSettings={() => setShowSettings(true)}
       />

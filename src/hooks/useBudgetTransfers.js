@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { fetchAllPages } from '../lib/fetchAll';
 import { supabase } from '../lib/supabaseClient';
 
@@ -7,16 +8,7 @@ import { supabase } from '../lib/supabaseClient';
 // y se muestran ordenadas por fecha de creación, más recientes primero.
 export function useBudgetTransfers(userId) {
   const [transfers, setTransfers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchTransfers = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchTransfers } = useCargaDatos(userId, async () => {
     const { data, error: fetchError } = await fetchAllPages(() =>
       supabase
         .from('budget_transfers')
@@ -26,21 +18,9 @@ export function useBudgetTransfers(userId) {
         .order('created_at', { ascending: false })
         .order('id')
     );
-
-    if (fetchError) {
-      setError('No se pudieron cargar los movimientos entre categorías.');
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
-    }
+    if (fetchError) return 'No se pudieron cargar los movimientos entre categorías.';
     setTransfers(data);
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchTransfers();
-  }, [fetchTransfers]);
+  });
 
   const addTransfer = useCallback(async ({ fromCategoryId, toCategoryId, monto, nota }) => {
     if (!userId) throw new Error('Debes iniciar sesión.');

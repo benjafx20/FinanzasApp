@@ -52,6 +52,7 @@ export function ModalesDeMovimientos() {
     showRecurringModal,
     showSearchModal,
     showSettings,
+    replayOnboarding,
     sugerenciasDeGrupos,
     transferFromCategory,
     transfers,
@@ -147,6 +148,7 @@ export function ModalesDeMovimientos() {
 
   <SettingsModal
     open={showSettings}
+    onShowHelp={replayOnboarding}
     onClose={() => setShowSettings(false)}
     userId={user?.id}
     datos={{

@@ -63,7 +63,7 @@ export function ExpenseCard({ expense, onEdit, onDelete }) {
         Eliminar
       </button>
       <Modal open={!!boletaUrl} onClose={() => setBoletaUrl(null)} title="Boleta">
-        {boletaUrl && <img src={boletaUrl} alt="Foto de la boleta" style={{ width: '100%', borderRadius: 8 }} />}
+        {boletaUrl && <img src={boletaUrl} alt="Foto de la boleta" className="imagen-boleta" />}
       </Modal>
     </div>
   );

@@ -1,30 +1,27 @@
 .goal-card {
   flex: 0 0 auto;
   width: 168px;
-  background: linear-gradient(155deg, var(--color-primary), var(--color-primary-dark));
+  background: var(--color-surface-strong, var(--color-surface));
+  color: var(--color-ink);
+  border: 1px solid var(--color-border, rgba(128, 128, 128, 0.2));
   border-radius: 18px;
-  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--color-primary) 55%, transparent);
-  border: none;
   padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   text-align: center;
-  color: white;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 .goal-card--completa {
-  background: linear-gradient(155deg, var(--color-mint), color-mix(in srgb, var(--color-mint) 60%, black));
-  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--color-mint) 55%, transparent);
+  border-color: var(--color-mint);
 }
 
 .goal-card__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   width: 100%;
 }
 
@@ -39,11 +36,15 @@
 .goal-card__delete {
   background: none;
   border: none;
-  color: white;
-  opacity: 0.7;
+  color: var(--color-ink);
+  opacity: 0.6;
   font-size: 11px;
   flex-shrink: 0;
   padding: 2px 4px;
+}
+
+.goal-card__delete:hover {
+  opacity: 1;
 }
 
 .goal-card__ring-wrap {
@@ -60,16 +61,20 @@
 
 .goal-card__ring-track {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.25);
+  stroke: color-mix(in srgb, var(--color-ink) 12%, transparent);
   stroke-width: 8;
 }
 
 .goal-card__ring-fill {
   fill: none;
-  stroke: white !important;
+  stroke: var(--color-primary) !important;
   stroke-width: 8;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.4s ease;
+}
+
+.goal-card--completa .goal-card__ring-fill {
+  stroke: var(--color-mint) !important;
 }
 
 .goal-card__pct {
@@ -93,14 +98,14 @@
 }
 
 .goal-card__objetivo {
-  opacity: 0.85;
+  opacity: 0.7;
 }
 
 .goal-card__aportar {
   width: 100%;
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-  border: none;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-ink);
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 8px;
   font-size: 12.5px;
@@ -108,5 +113,6 @@
 }
 
 .goal-card__aportar:hover {
-  background: rgba(255, 255, 255, 0.32);
+  background: var(--color-primary);
+  color: var(--color-surface);
 }

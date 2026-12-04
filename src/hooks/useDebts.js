@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useCargaDatos } from './useCargaDatos';
 import { hoyISO } from '../utils/dates';
 import { supabase } from '../lib/supabaseClient';
 
@@ -8,36 +9,15 @@ import { supabase } from '../lib/supabaseClient';
 // una categoría, la deuda sí mueve plata: ver utils/debtMovements.js.
 export function useDebts(userId) {
   const [debts, setDebts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // Solo la primera carga muestra Cargando; al volver a la app se
-  // refresca en silencio para que la lista no parpadee.
-  const cargadoRef = useRef(false);
-  const [error, setError] = useState(null);
-
-  const fetchDebts = useCallback(async () => {
-    if (!userId) return;
-    if (!cargadoRef.current) setLoading(true);
-    setError(null);
+  const { loading, error, recargar: fetchDebts } = useCargaDatos(userId, async () => {
     const { data, error: fetchError } = await supabase
       .from('debts')
       .select('*')
       .order('pagado', { ascending: true })
       .order('fecha', { ascending: false });
-
-    if (fetchError) {
-      setError('No se pudieron cargar las deudas y préstamos.');
-      setLoading(false);
-      cargadoRef.current = true;
-      return;
-    }
+    if (fetchError) return 'No se pudieron cargar las deudas y préstamos.';
     setDebts(data);
-    setLoading(false);
-    cargadoRef.current = true;
-  }, [userId]);
-
-  useEffect(() => {
-    fetchDebts();
-  }, [fetchDebts]);
+  });
 
   const addDebt = useCallback(async ({ persona, tipo, monto, nota, fecha, sourceCategoryId }) => {
     if (!userId) throw new Error('Debes iniciar sesión.');

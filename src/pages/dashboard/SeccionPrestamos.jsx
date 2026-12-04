@@ -1,8 +1,10 @@
 import { DebtsSection } from '../../components/debts/DebtsSection';
+import { SkeletonLista } from '../../components/ui/Skeleton';
 import { useDashboard } from './DashboardContext';
 
 export function SeccionPrestamos() {
   const {
+    cargandoPrestamos,
     debts,
     debtsError,
     handleDeleteDebt,
@@ -17,7 +19,7 @@ export function SeccionPrestamos() {
         <button className="dashboard__add-link" onClick={() => setShowDebtModal(true)}>+ Nueva</button>
       </div>
       {debtsError && <p className="dashboard__error">{debtsError}</p>}
-      <DebtsSection debts={debts} onMarkPaid={handleMarkDebtPaid} onEdit={setEditingDebt} onDelete={handleDeleteDebt} />
+      {cargandoPrestamos ? <SkeletonLista /> : <DebtsSection debts={debts} onMarkPaid={handleMarkDebtPaid} onEdit={setEditingDebt} onDelete={handleDeleteDebt} />}
     </section>
   );
 }

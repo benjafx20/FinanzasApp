@@ -66,7 +66,7 @@ export function NotificationsSection({ userId }) {
   }
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <section className="stack">
       <strong>Notificaciones</strong>
       {contenido}
     </section>
