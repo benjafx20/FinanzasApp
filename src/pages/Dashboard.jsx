@@ -213,7 +213,8 @@ export function Dashboard() {
     asignadoPorCategoria,
     saldoPorCategoria,
     balanceTotal,
-  } = useTotalesYSaldos({ expenses, debts, allCategories, fundings, transfers, savingsContributions, monthKey });
+    enMetas,
+  } = useTotalesYSaldos({ expenses, debts, allCategories, fundings, transfers, savingsContributions, goals, monthKey });
 
   const {
     addTransfer,
@@ -269,10 +270,10 @@ export function Dashboard() {
       debts,
       goals,
       totalByGoal,
-      balanceTotal,
+      balanceTotal: balanceTotal + enMetas,
       monthKey,
     }),
-    [expenses, incomes, allCategories, saldoPorCategoria, asignadoPorCategoria, debts, goals, totalByGoal, balanceTotal, monthKey]
+    [expenses, incomes, allCategories, saldoPorCategoria, asignadoPorCategoria, debts, goals, totalByGoal, balanceTotal, enMetas, monthKey]
   );
 
   const closedMonths = useMemo(
@@ -610,7 +611,8 @@ export function Dashboard() {
       <Header
         totalMes={totalMes}
         totalSemana={totalSemana}
-        balance={balanceTotal}
+        balance={balanceTotal + enMetas}
+        enMetas={enMetas}
         cargando={cargandoInicio}
         onSignOut={signOut}
         onShowSearch={() => setShowSearchModal(true)}

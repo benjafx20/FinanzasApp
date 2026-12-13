@@ -4,7 +4,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { usePrivacy } from '../../context/PrivacyContext';
 import './Header.css';
 
-export function Header({ totalMes, totalSemana, balance, cargando = false, onSignOut, onShowSearch, onShowSettings }) {
+export function Header({ totalMes, totalSemana, balance, enMetas = 0, cargando = false, onSignOut, onShowSearch, onShowSettings }) {
   const balancePositivo = balance >= 0;
   const { hidden, toggleHidden } = usePrivacy();
 
@@ -36,6 +36,11 @@ export function Header({ totalMes, totalSemana, balance, cargando = false, onSig
           <p className={`app-header__balance-hero ${balancePositivo ? '' : 'app-header__balance-hero--negativo'}`}>
             {cargando ? <Skeleton ancho="70%" alto={32} radio="10px" /> : <Amount value={balance} />}
           </p>
+          {!cargando && enMetas > 0 && (
+            <p className="app-header__en-metas">
+              Incluye <Amount value={enMetas} /> guardados en metas
+            </p>
+          )}
         </div>
 
         <div className="app-header__summary">

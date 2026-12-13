@@ -194,3 +194,9 @@
     white-space: nowrap;
   }
 }
+
+.app-header__en-metas {
+  margin: 4px 0 0;
+  font-size: 12px;
+  opacity: 0.8;
+}

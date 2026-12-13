@@ -4,7 +4,7 @@ import { movimientosDeDeudas } from '../utils/debtMovements';
 import { getWeekRange, isInRange, isInMonth } from '../utils/dateHelpers';
 
 // Totales del mes y la semana, gasto por categoria y saldos de cada categoria.
-export function useTotalesYSaldos({ expenses, debts, allCategories, fundings, transfers, savingsContributions, monthKey }) {
+export function useTotalesYSaldos({ expenses, debts, allCategories, fundings, transfers, savingsContributions, goals = [], monthKey }) {
   // Gasto atribuido a cada categoría para MOSTRAR (semana/mes), siempre
   // según `category_id` — es decir, "dónde se usó la plata", sin importar
   // si se financió con el saldo de otra categoría.
@@ -56,6 +56,13 @@ export function useTotalesYSaldos({ expenses, debts, allCategories, fundings, tr
     [saldoPorCategoria]
   );
 
+  // Plata guardada en metas que siguen abiertas: ya salio de las categorias,
+  // pero sigue siendo tuya, asi que se suma al total que se muestra.
+  const enMetas = useMemo(() => {
+    const abiertas = new Set(goals.filter((g) => !g.completed_at).map((g) => g.id));
+    return savingsContributions.filter((c) => abiertas.has(c.goal_id)).reduce((sum, c) => sum + Number(c.monto), 0);
+  }, [goals, savingsContributions]);
+
   return {
     totalMes,
     totalSemana,
@@ -65,5 +72,6 @@ export function useTotalesYSaldos({ expenses, debts, allCategories, fundings, tr
     asignadoPorCategoria,
     saldoPorCategoria,
     balanceTotal,
+    enMetas,
   };
 }
